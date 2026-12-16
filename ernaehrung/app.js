@@ -4,7 +4,8 @@
 const SB_URL = 'https://reithvwizkydktydpwni.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w';
 const OFF = 'https://world.openfoodfacts.org';
-const SCANNER_JS = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+const OFF_SEARCH = 'https://search.openfoodfacts.org';
+const SCANNER_JS = 'vendor/html5-qrcode.min.js'; // html5-qrcode 2.3.8, lokal (Apache-2.0)
 const LS_KEY = 'et_login';
 
 const SLOTS = [
@@ -517,7 +518,10 @@ function fromOff(p, code) {
   const vals = { kcal, protein: val('proteins'), carbs: val('carbohydrates'), fat: val('fat'), sugar: val('sugars') };
   const missing = Object.keys(vals).filter((k) => vals[k] === null || !Number.isFinite(vals[k]));
   const name = (p.product_name_de || p.product_name || p.generic_name_de || '').trim();
-  const brand = String(p.brands || '').split(',')[0].trim();
+  // Marke kommt mal als Text "A, B", mal als Liste ["xx:gut-und-gunstig"]
+  const rawBrand = Array.isArray(p.brands) ? (p.brands[0] || '') : String(p.brands || '').split(',')[0];
+  const brand = rawBrand.replace(/^[a-z]{2}:/, '').replace(/-/g, ' ').trim()
+    .replace(/(^|\s)\S/g, (c) => c.toUpperCase());
   return {
     id: null, name: name || 'Unbekanntes Produkt', brand, barcode: String(code || p.code || ''),
     kcal: r1(vals.kcal ?? 0), protein: r1(vals.protein ?? 0), carbs: r1(vals.carbs ?? 0),
@@ -533,15 +537,14 @@ async function offSearch(sh) {
   if (!q) return;
   sh.offState = 'loading';
   updatePickResults(sh);
-  const url = `${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=25&lc=de`
-    + `&tagtype_0=countries&tag_contains_0=contains&tag_0=germany&fields=${OFF_FIELDS}`;
+  const url = `${OFF_SEARCH}/search?q=${encodeURIComponent(`${q} countries:"en:germany"`)}&page_size=30&langs=de&fields=${OFF_FIELDS}`;
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(res.status);
     const d = await res.json();
-    sh.off = (d.products || [])
+    sh.off = (d.hits || [])
       .map((p) => fromOff(p))
-      .filter((f) => f.name !== 'Unbekanntes Produkt' && f.missing.length < 4);
+      .filter((f) => f.name !== 'Unbekanntes Produkt' && !f.missing.includes('kcal'));
     sh.offState = 'done';
   } catch (e) {
     sh.offState = 'error';
@@ -576,7 +579,10 @@ function loadScannerLib() {
 function stopScanner() {
   const sc = scanner;
   scanner = null;
-  if (sc) sc.stop().catch(() => {}).finally(() => { try { sc.clear(); } catch (e) { /* egal */ } });
+  if (!sc) return;
+  // stop() wirft sofort, wenn die Kamera (noch) nicht läuft
+  Promise.resolve().then(() => sc.stop()).catch(() => {})
+    .finally(() => { try { sc.clear(); } catch (e) { /* egal */ } });
 }
 
 SHEETS.scan = (sh) => ({
@@ -610,7 +616,9 @@ SHEETS.scan = (sh) => ({
         },
         () => {},
       );
+      if (topSheet() !== sh) stopScanner(); // Sheet wurde inzwischen geschlossen
     } catch (e) {
+      scanner = null;
       const m = $('#scan-msg');
       if (m) m.textContent = 'Kamera nicht verfügbar. Erlaube den Kamerazugriff in Safari oder tippe die Nummer ein.';
     }
