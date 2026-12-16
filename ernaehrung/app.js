@@ -1,0 +1,1106 @@
+'use strict';
+/* Ernährungstracker – schlanke Web-App, Daten in Supabase (Funktion et_api, Name + PIN) */
+
+const SB_URL = 'https://reithvwizkydktydpwni.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w';
+const OFF = 'https://world.openfoodfacts.org';
+const SCANNER_JS = 'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+const LS_KEY = 'et_login';
+
+const SLOTS = [
+  { id: 'breakfast', label: 'Frühstück' },
+  { id: 'snack1', label: 'Snack' },
+  { id: 'lunch', label: 'Mittagessen' },
+  { id: 'snack2', label: 'Snack' },
+  { id: 'dinner', label: 'Abendessen' },
+];
+const SUGAR = {
+  f: { label: 'Freier Zucker', short: 'frei' },
+  n: { label: 'Nicht-frei', short: 'nicht-frei' },
+  g: { label: 'Grauzone', short: 'Grauzone' },
+};
+
+/* ---------- Hilfsfunktionen ---------- */
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+const n0 = (v) => nf0.format(Math.round(Number(v) || 0));
+const n1 = (v) => nf1.format(Number(v) || 0);
+const r1 = (v) => Math.round((Number(v) || 0) * 10) / 10;
+// Zahl aus Eingabe (deutsches Komma erlaubt); leer/ungültig -> NaN
+const parseNum = (s) => {
+  const t = String(s ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  return t === '' ? NaN : Number(t);
+};
+const numOr0 = (s) => { const v = parseNum(s); return Number.isFinite(v) ? v : 0; };
+const strNum = (v) => (v === null || v === undefined || v === '' ? '' : String(r1(v)).replace('.', ','));
+
+// Kalendertag immer in lokaler Zeit (kein toISOString!)
+function dayKey(offset = 0) {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + offset);
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+function kcalGoal(g) {
+  return Math.round((Number(g.protein) || 0) * 4 + (Number(g.carbs) || 0) * 4 + (Number(g.fat) || 0) * 9);
+}
+
+// Stichwort-Vorschlag für die WHO-Zuckereinordnung
+function suggestSugarClass(name) {
+  const t = String(name || '').toLowerCase();
+  const free = ['saft', 'cola', 'limo', 'schokolade', 'schoko', 'zucker', 'honig', 'sirup', 'bonbon', 'gummi', 'keks', 'kuchen', 'torte', 'eis', 'nutella', 'marmelade', 'konfitüre', 'praline', 'riegel', 'energy', 'fanta', 'sprite', 'eistee', 'nektar', 'pudding', 'müsliriegel', 'waffel', 'donut', 'croissant', 'ketchup'];
+  const notFree = ['apfel', 'banane', 'birne', 'beere', 'orange', 'kiwi', 'mango', 'traube', 'melone', 'ananas', 'pfirsich', 'kirsche', 'pflaume', 'milch', 'joghurt', 'quark', 'skyr', 'käse', 'gemüse', 'karotte', 'tomate', 'paprika', 'gurke', 'salat', 'kartoffel', 'zwiebel', 'brokkoli', 'spinat', 'kefir', 'buttermilch', 'ei', 'fleisch', 'hähnchen', 'fisch', 'lachs', 'reis', 'hafer', 'nudel'];
+  const dry = ['getrocknet', 'trocken', 'smoothie', 'natur gesüßt', 'fruchtjoghurt'];
+  if (dry.some((w) => t.includes(w))) return 'g';
+  if (free.some((w) => t.includes(w))) return 'f';
+  if (notFree.some((w) => t.includes(w))) return 'n';
+  return 'g';
+}
+
+function sugarBadge(cls, grams) {
+  if (!(grams > 0.05)) return '';
+  const c = SUGAR[cls] ? cls : 'g';
+  return `<span class="badge ${c}">${SUGAR[c].short} · ${n1(grams)} g Zucker</span>`;
+}
+
+// Nährwerte für eine Menge aus Werten je 100 g
+function scale(per100, grams) {
+  const f = grams / 100;
+  return {
+    kcal: r1(per100.kcal * f),
+    protein: r1(per100.protein * f),
+    carbs: r1(per100.carbs * f),
+    fat: r1(per100.fat * f),
+    sugar: r1(per100.sugar * f),
+  };
+}
+
+function recipeTotals(rec) {
+  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, raw: 0 };
+  let cls = 'n';
+  for (const i of rec.ingredients || []) {
+    const g = Number(i.grams) || 0;
+    const s = scale(i, g);
+    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar']) t[k] += s[k];
+    t.raw += g;
+    if (s.sugar > 0.05) {
+      if (i.sugarClass === 'f') cls = 'f';
+      else if (i.sugarClass === 'g' && cls !== 'f') cls = 'g';
+    }
+  }
+  const cw = Number(rec.cookedWeight) || 0;
+  const per100 = {};
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar']) per100[k] = cw > 0 ? (t[k] / cw) * 100 : 0;
+  return { totals: t, per100, sugarClass: cls };
+}
+
+/* ---------- Zustand ---------- */
+
+const S = {
+  login: null, // { name, pin }
+  tab: 'tracker',
+  dayOffset: 0,
+  today: dayKey(0),
+  goals: { protein: 130, carbs: 250, fat: 70 },
+  entries: [],
+  water: {},
+  recent: [],
+  recipes: [],
+  loading: false,
+  error: '',
+};
+let sheets = []; // Stapel offener Bottom-Sheets
+
+/* ---------- Server ---------- */
+
+async function api(action, data = {}, login = S.login) {
+  let res;
+  try {
+    res = await fetch(`${SB_URL}/rest/v1/rpc/et_api`, {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_name: login?.name || '', p_pin: login?.pin || '', p_action: action, p_data: data }),
+    });
+  } catch (e) {
+    throw new Error('Keine Verbindung zum Server. Bist du online?');
+  }
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.message || `Serverfehler (${res.status})`);
+  return body;
+}
+
+function showError(msg) {
+  S.error = msg;
+  renderError();
+}
+function renderError() {
+  let box = $('#errbox');
+  if (!S.error) { if (box) box.remove(); return; }
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'errbox';
+    box.className = 'errbox';
+    document.body.appendChild(box);
+  }
+  box.innerHTML = `${esc(S.error)}<button aria-label="Schließen" data-a="err-close">×</button>`;
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
+}
+
+// Fehler sichtbar machen statt verschlucken
+async function guarded(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    showError(e.message || String(e));
+    return undefined;
+  }
+}
+
+async function loadAll() {
+  S.today = dayKey(0);
+  const d = await api('load', { from: dayKey(-1), to: dayKey(1) });
+  S.goals = d.goals || S.goals;
+  S.entries = d.entries || [];
+  S.water = d.water || {};
+  S.recent = d.recent || [];
+  S.recipes = d.recipes || [];
+}
+
+/* ---------- Icons ---------- */
+
+const ICON = {
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  day: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18M12 3v18"/><circle cx="12" cy="12" r="9"/></svg>',
+  pot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M2 10h20M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/></svg>',
+  scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>',
+};
+
+/* ---------- Hauptansicht ---------- */
+
+function render() {
+  const app = $('#app');
+  if (!S.login) { renderLogin(); return; }
+  const body = S.tab === 'tracker' ? trackerView() : recipesView();
+  app.innerHTML = `
+    <div class="wrap">
+      <div class="top">
+        <h1>${S.tab === 'tracker' ? 'Ernährung' : 'Rezepte'}</h1>
+        ${S.tab === 'tracker' ? `<button class="icon-btn" data-a="goals" aria-label="Ziele">${ICON.gear}</button>` : `<button class="icon-btn" data-a="recipe-new" aria-label="Neues Rezept" style="font-size:24px;font-weight:500">+</button>`}
+      </div>
+      ${S.loading ? '<div class="hint"><span class="spin"></span>Lade …</div>' : body}
+    </div>
+    <nav class="tabbar">
+      <button class="${S.tab === 'tracker' ? 'on' : ''}" data-a="tab" data-v="tracker">${ICON.day}Tracker</button>
+      <button class="${S.tab === 'rezepte' ? 'on' : ''}" data-a="tab" data-v="rezepte">${ICON.pot}Rezepte</button>
+    </nav>`;
+}
+
+function dayEntries(day) { return S.entries.filter((e) => e.day === day); }
+
+function trackerView() {
+  const day = dayKey(S.dayOffset);
+  const list = dayEntries(day);
+  const sum = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  for (const e of list) for (const k in sum) sum[k] += Number(e[k]) || 0;
+  const goal = kcalGoal(S.goals);
+  const left = goal - sum.kcal;
+  const over = left < 0;
+  const pct = (v, g) => Math.min(100, g > 0 ? (v / g) * 100 : 0);
+  const macro = (key, label, color) => `
+    <div class="macro">
+      <div class="lbl">${label}</div>
+      <div class="val">${n0(sum[key])} <span>/ ${n0(S.goals[key])} g</span></div>
+      <div class="mbar"><i style="width:${pct(sum[key], S.goals[key])}%;background:${color}"></i></div>
+    </div>`;
+  const ml = Number(S.water[day]) || 0;
+
+  const slots = SLOTS.map((s) => {
+    const es = list.filter((e) => e.slot === s.id);
+    const kc = es.reduce((a, e) => a + (Number(e.kcal) || 0), 0);
+    return `
+      <div class="card">
+        <div class="slot-head"><h2>${s.label}</h2>${es.length ? `<span>${n0(kc)} kcal</span>` : ''}</div>
+        ${es.map((e) => `
+          <div class="entry">
+            <div class="main">
+              <div class="name">${esc(e.name)}</div>
+              <div class="sub">${n0(e.grams)} g ${sugarBadge(e.sugar_class, Number(e.sugar))}</div>
+            </div>
+            <div class="kc">${n0(e.kcal)} kcal</div>
+            <button class="del" data-a="entry-del" data-id="${e.id}" aria-label="Löschen">×</button>
+          </div>`).join('')}
+        <button class="add-btn" data-a="add" data-slot="${s.id}">+ Hinzufügen</button>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="days">
+      ${[-1, 0, 1].map((o) => `<button class="${S.dayOffset === o ? 'on' : ''}" data-a="day" data-v="${o}">${['Gestern', 'Heute', 'Morgen'][o + 1]}</button>`).join('')}
+    </div>
+    <div class="card">
+      <div class="left ${over ? 'over' : ''}">${n0(Math.abs(left))} <small>kcal ${over ? 'über' : 'übrig'}</small></div>
+      <div class="eaten">${n0(sum.kcal)} von ${n0(goal)} kcal gegessen</div>
+      <div class="kbar ${over ? 'over' : ''}"><i style="width:${pct(sum.kcal, goal)}%"></i></div>
+      <div class="macros">
+        ${macro('protein', 'Protein', 'var(--protein)')}
+        ${macro('carbs', 'Kohlenhydrate', 'var(--carbs)')}
+        ${macro('fat', 'Fett', 'var(--fat)')}
+      </div>
+    </div>
+    <div class="card water">
+      <div class="t">Wasser<span>${n1(ml / 1000)} l</span></div>
+      <div class="stepper">
+        <button data-a="water" data-v="-250">−250</button>
+        <b>${n0(ml)} ml</b>
+        <button data-a="water" data-v="250">+250</button>
+      </div>
+    </div>
+    ${slots}`;
+}
+
+function recipesView() {
+  if (!S.recipes.length) {
+    return `<div class="empty">Noch keine Rezepte.<br><br><button class="btn" data-a="recipe-new" style="max-width:260px;margin:0 auto">Rezept anlegen</button></div>`;
+  }
+  return S.recipes.map((r) => {
+    const { per100 } = recipeTotals(r);
+    const cw = Number(r.cookedWeight) || 0;
+    const rest = Math.max(0, cw - (Number(r.consumedG) || 0));
+    return `
+      <button class="card recipe" data-a="recipe-open" data-id="${r.id}">
+        <div class="rn">${esc(r.name)}</div>
+        <div class="rk">${n0(per100.kcal)} kcal · ${n1(per100.protein)} g Protein pro 100 g</div>
+        <div class="rest"><span>Rest im Topf</span><span>${n0(rest)} g von ${n0(cw)} g</span></div>
+        <div class="rbar"><i style="width:${cw > 0 ? (rest / cw) * 100 : 0}%"></i></div>
+      </button>`;
+  }).join('');
+}
+
+/* ---------- Login ---------- */
+
+function renderLogin() {
+  $('#app').innerHTML = `
+    <div class="login">
+      <h1>Ernährung</h1>
+      <p>Melde dich mit deinem Namen und deiner PIN an. Beim ersten Mal legst du hier deine PIN fest (4–8 Ziffern).</p>
+      <form id="login-form">
+        <div class="field"><label for="ln">Name</label><input class="input" id="ln" autocomplete="username" autocapitalize="words" required></div>
+        <div class="field"><label for="lp">PIN</label><input class="input" id="lp" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="current-password" required></div>
+        <button class="btn" type="submit">Anmelden</button>
+      </form>
+    </div>`;
+  $('#login-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const login = { name: $('#ln').value.trim(), pin: $('#lp').value.trim() };
+    const btn = ev.target.querySelector('button');
+    btn.disabled = true;
+    const ok = await guarded(async () => {
+      const r = await api('login', {}, login);
+      login.name = r.name;
+      return true;
+    });
+    btn.disabled = false;
+    if (!ok) return;
+    S.login = login;
+    try { localStorage.setItem(LS_KEY, JSON.stringify(login)); } catch (e) { /* privat-modus */ }
+    S.error = '';
+    renderError();
+    await start();
+  });
+}
+
+async function start() {
+  S.loading = true;
+  render();
+  try {
+    await loadAll();
+  } catch (e) {
+    if (/PIN falsch/.test(e.message)) {
+      // gespeicherte Anmeldung passt nicht mehr (z. B. PIN geändert)
+      try { localStorage.removeItem(LS_KEY); } catch (x) { /* egal */ }
+      S.login = null;
+    }
+    showError(e.message || String(e));
+  }
+  S.loading = false;
+  render();
+}
+
+/* ---------- Bottom Sheets ---------- */
+
+function openSheet(sh) { sheets.push(sh); renderSheet(); }
+function closeSheet() {
+  const top = sheets.pop();
+  if (top && top.type === 'scan') stopScanner();
+  renderSheet();
+}
+function closeAllSheets() {
+  stopScanner();
+  sheets = [];
+  renderSheet();
+}
+function topSheet() { return sheets[sheets.length - 1]; }
+
+function renderSheet() {
+  const root = $('#sheet-root');
+  const sh = topSheet();
+  if (!sh) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
+  document.body.style.overflow = 'hidden';
+  const view = SHEETS[sh.type](sh);
+  const canBack = sheets.length > 1;
+  root.innerHTML = `
+    <div class="sheet-bg" data-a="sheet-bg"></div>
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head">
+        ${canBack ? '<button class="back" data-a="sheet-back">‹ Zurück</button>' : `<h3>${esc(view.title)}</h3>`}
+        ${canBack ? `<h3>${esc(view.title)}</h3>` : ''}
+        <button class="x" data-a="sheet-close" aria-label="Schließen">×</button>
+      </div>
+      <div class="sheet-body">${view.html}</div>
+    </div>`;
+  if (view.after) view.after(sh);
+}
+
+const SHEETS = {};
+
+/* ----- Ziele ----- */
+SHEETS.goals = (sh) => ({
+  title: 'Ziele',
+  html: `
+    <div class="grid3">
+      <div class="field"><label>Protein (g)</label><input class="input" inputmode="decimal" data-f="protein" value="${esc(sh.form.protein)}"></div>
+      <div class="field"><label>Kohlenh. (g)</label><input class="input" inputmode="decimal" data-f="carbs" value="${esc(sh.form.carbs)}"></div>
+      <div class="field"><label>Fett (g)</label><input class="input" inputmode="decimal" data-f="fat" value="${esc(sh.form.fat)}"></div>
+    </div>
+    <div class="sumline">= <span id="goal-kcal">${n0(goalFormKcal(sh.form))}</span> kcal pro Tag <span>(automatisch)</span></div>
+    <button class="btn" data-a="goals-save">Speichern</button>
+    <div class="sec" style="margin-top:26px">Konto</div>
+    <div class="hint" style="padding-top:0">Angemeldet als <b>${esc(S.login.name)}</b></div>
+    <button class="btn light" data-a="pin-change">PIN ändern</button>
+    <button class="btn danger" data-a="logout">Abmelden</button>`,
+  after: () => {
+    document.querySelectorAll('[data-f]').forEach((inp) => inp.addEventListener('input', () => {
+      sh.form[inp.dataset.f] = inp.value; // String-State, erst beim Speichern parsen
+      $('#goal-kcal').textContent = n0(goalFormKcal(sh.form));
+    }));
+  },
+});
+function goalFormKcal(f) { return kcalGoal({ protein: numOr0(f.protein), carbs: numOr0(f.carbs), fat: numOr0(f.fat) }); }
+
+/* ----- Lebensmittel wählen (für Tagebuch oder Rezept-Zutat) ----- */
+// sh: { type:'pick', mode:'entry'|'ingredient', slot, day, recipeDraft?, q, local, off, offState, seq }
+SHEETS.pick = (sh) => {
+  const slotLabel = sh.mode === 'entry' ? SLOTS.find((s) => s.id === sh.slot).label : 'Zutat';
+  return {
+    title: slotLabel,
+    html: `
+      <div class="searchrow">
+        <input class="input" id="q" type="search" placeholder="Lebensmittel suchen …" value="${esc(sh.q)}" autocomplete="off" enterkeyhint="search">
+        <button class="scan-btn" data-a="scan" aria-label="Barcode scannen">${ICON.scan}</button>
+      </div>
+      <div id="pick-results">${pickResults(sh)}</div>`,
+    after: () => {
+      const q = $('#q');
+      q.addEventListener('input', () => { sh.q = q.value; sh.off = []; sh.offState = 'idle'; searchLocal(sh); });
+      q.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); q.blur(); } });
+    },
+  };
+};
+
+function foodRow(item, idx, src) {
+  const sub = [item.brand, `${n0(item.kcal)} kcal / 100 g`].filter(Boolean).join(' · ');
+  return `<button class="item" data-a="pick-item" data-src="${src}" data-i="${idx}">
+    <div class="main"><div class="name">${esc(item.name)}</div><div class="sub">${esc(sub)}</div></div>
+  </button>`;
+}
+
+function pickResults(sh) {
+  const q = sh.q.trim();
+  let html = '';
+  if (!q) {
+    if (sh.mode === 'entry') {
+      const recs = openRecipes();
+      if (recs.length) {
+        html += `<div class="sec">Rezepte</div><div class="list">${recs.map((r, i) => {
+          const { per100 } = recipeTotals(r);
+          const rest = Math.max(0, r.cookedWeight - r.consumedG);
+          return `<button class="item" data-a="pick-item" data-src="recipe" data-i="${i}">
+            <div class="main"><div class="name">${esc(r.name)}</div><div class="sub">${n0(per100.kcal)} kcal / 100 g · noch ${n0(rest)} g</div></div>
+          </button>`;
+        }).join('')}</div>`;
+      }
+    }
+    if (S.recent.length) {
+      html += `<div class="sec">Zuletzt verwendet</div><div class="list">${S.recent.map((f, i) => foodRow(f, i, 'recent')).join('')}</div>`;
+    }
+    html += `<div class="sec">Nicht dabei?</div><button class="btn light" data-a="manual">Manuell eintragen</button>`;
+    return html;
+  }
+  if (sh.local === null) html += '<div class="hint"><span class="spin"></span>Suche …</div>';
+  else if (sh.local.length) html += `<div class="sec">Eure Datenbank</div><div class="list">${sh.local.map((f, i) => foodRow(f, i, 'local')).join('')}</div>`;
+  else html += '<div class="hint">In eurer Datenbank nichts gefunden.</div>';
+
+  if (sh.offState === 'idle') {
+    html += `<button class="btn light" style="margin-top:12px" data-a="off-search">„${esc(q)}“ bei Open Food Facts suchen</button>`;
+  } else if (sh.offState === 'loading') {
+    html += '<div class="hint"><span class="spin"></span>Suche bei Open Food Facts …</div>';
+  } else if (sh.offState === 'error') {
+    html += '<div class="warn">Open Food Facts antwortet gerade nicht. Versuch es gleich nochmal oder scanne den Barcode.</div>';
+    html += `<button class="btn light" data-a="off-search">Nochmal versuchen</button>`;
+  } else if (sh.off.length) {
+    html += `<div class="sec">Open Food Facts</div><div class="list">${sh.off.map((f, i) => foodRow(f, i, 'off')).join('')}</div>`;
+  } else {
+    html += '<div class="hint">Bei Open Food Facts auch nichts gefunden.</div>';
+  }
+  html += `<button class="btn light" style="margin-top:12px" data-a="manual">Manuell eintragen</button>`;
+  return html;
+}
+
+function updatePickResults(sh) {
+  if (topSheet() !== sh) return;
+  const el = $('#pick-results');
+  if (el) el.innerHTML = pickResults(sh);
+}
+
+function openRecipes() {
+  return S.recipes.filter((r) => (Number(r.cookedWeight) || 0) - (Number(r.consumedG) || 0) > 0.5);
+}
+
+let searchTimer;
+function searchLocal(sh) {
+  clearTimeout(searchTimer);
+  const q = sh.q.trim();
+  if (!q) { updatePickResults(sh); return; }
+  sh.local = null;
+  updatePickResults(sh);
+  const seq = (sh.seq = (sh.seq || 0) + 1);
+  searchTimer = setTimeout(async () => {
+    const res = await guarded(() => api('food_search', { q }));
+    if (sh.seq !== seq) return; // veraltete Antwort
+    sh.local = (res || []).map(fromDb);
+    updatePickResults(sh);
+  }, 250);
+}
+
+function fromDb(f) {
+  return {
+    id: f.id, name: f.name, brand: f.brand || '', barcode: f.barcode || '',
+    kcal: Number(f.kcal) || 0, protein: Number(f.protein) || 0, carbs: Number(f.carbs) || 0,
+    fat: Number(f.fat) || 0, sugar: Number(f.sugar) || 0, sugarClass: f.sugar_class || 'g', source: f.source,
+  };
+}
+
+/* ----- Open Food Facts ----- */
+
+function fromOff(p, code) {
+  const n = p.nutriments || {};
+  const val = (k) => {
+    const v = n[`${k}_100g`];
+    return v === undefined || v === null || v === '' ? null : Number(v);
+  };
+  let kcal = val('energy-kcal');
+  if (kcal === null && val('energy') !== null) kcal = val('energy') / 4.184;
+  const vals = { kcal, protein: val('proteins'), carbs: val('carbohydrates'), fat: val('fat'), sugar: val('sugars') };
+  const missing = Object.keys(vals).filter((k) => vals[k] === null || !Number.isFinite(vals[k]));
+  const name = (p.product_name_de || p.product_name || p.generic_name_de || '').trim();
+  const brand = String(p.brands || '').split(',')[0].trim();
+  return {
+    id: null, name: name || 'Unbekanntes Produkt', brand, barcode: String(code || p.code || ''),
+    kcal: r1(vals.kcal ?? 0), protein: r1(vals.protein ?? 0), carbs: r1(vals.carbs ?? 0),
+    fat: r1(vals.fat ?? 0), sugar: r1(vals.sugar ?? 0),
+    sugarClass: suggestSugarClass(`${name} ${p.categories || ''}`), source: 'off', missing,
+  };
+}
+
+const OFF_FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,categories,nutriments';
+
+async function offSearch(sh) {
+  const q = sh.q.trim();
+  if (!q) return;
+  sh.offState = 'loading';
+  updatePickResults(sh);
+  const url = `${OFF}/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=25&lc=de`
+    + `&tagtype_0=countries&tag_contains_0=contains&tag_0=germany&fields=${OFF_FIELDS}`;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(res.status);
+    const d = await res.json();
+    sh.off = (d.products || [])
+      .map((p) => fromOff(p))
+      .filter((f) => f.name !== 'Unbekanntes Produkt' && f.missing.length < 4);
+    sh.offState = 'done';
+  } catch (e) {
+    sh.offState = 'error';
+  }
+  updatePickResults(sh);
+}
+
+async function offProduct(code) {
+  const res = await fetch(`${OFF}/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error('Open Food Facts antwortet gerade nicht.');
+  const d = await res.json();
+  if (d.status !== 1 || !d.product) return null;
+  return fromOff(d.product, code);
+}
+
+/* ----- Barcode-Scanner ----- */
+
+let scanner = null;
+let scannerLib = null;
+function loadScannerLib() {
+  if (scannerLib) return scannerLib;
+  scannerLib = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = SCANNER_JS;
+    s.onload = () => resolve();
+    s.onerror = () => { scannerLib = null; reject(new Error('Scanner konnte nicht geladen werden.')); };
+    document.head.appendChild(s);
+  });
+  return scannerLib;
+}
+function stopScanner() {
+  const sc = scanner;
+  scanner = null;
+  if (sc) sc.stop().catch(() => {}).finally(() => { try { sc.clear(); } catch (e) { /* egal */ } });
+}
+
+SHEETS.scan = (sh) => ({
+  title: 'Barcode scannen',
+  html: `
+    <div id="reader"></div>
+    <div class="hint" id="scan-msg">${sh.msg ? esc(sh.msg) : 'Halte den Barcode in die Kamera.'}</div>
+    <div class="field"><label>Oder Nummer eintippen</label>
+      <div class="searchrow"><input class="input" id="code" inputmode="numeric" pattern="[0-9]*" placeholder="z. B. 4000417025005">
+      <button class="scan-btn" data-a="code-go" aria-label="Suchen" style="font-weight:700">OK</button></div>
+    </div>`,
+  after: async () => {
+    try {
+      await loadScannerLib();
+      if (topSheet() !== sh) return;
+      const F = window.Html5QrcodeSupportedFormats;
+      scanner = new window.Html5Qrcode('reader', {
+        formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E],
+        verbose: false,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+      });
+      let done = false;
+      await scanner.start(
+        { facingMode: 'environment' },
+        { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(Math.min(h, w) * 0.45) }) },
+        (text) => {
+          if (done) return;
+          done = true;
+          if (navigator.vibrate) navigator.vibrate(60);
+          handleBarcode(sh, text);
+        },
+        () => {},
+      );
+    } catch (e) {
+      const m = $('#scan-msg');
+      if (m) m.textContent = 'Kamera nicht verfügbar. Erlaube den Kamerazugriff in Safari oder tippe die Nummer ein.';
+    }
+  },
+});
+
+async function handleBarcode(sh, raw) {
+  const code = String(raw).replace(/\D/g, '');
+  if (!code) return;
+  stopScanner();
+  const m = $('#scan-msg');
+  if (m) m.innerHTML = `<span class="spin"></span>Suche ${esc(code)} …`;
+  const parent = sheets[sheets.length - 2]; // das pick-Sheet
+  try {
+    let item = null;
+    const db = await api('food_barcode', { barcode: code });
+    if (db) item = fromDb(db);
+    if (!item) item = await offProduct(code);
+    if (topSheet() !== sh) return; // inzwischen geschlossen
+    sheets.pop(); // Scanner schließen
+    if (item) {
+      openAmount(parent, item);
+    } else {
+      openManual(parent, { barcode: code }, 'Produkt nicht gefunden. Trag die Werte von der Packung ein, dann ist es ab sofort für euch beide gespeichert.');
+    }
+  } catch (e) {
+    if (topSheet() === sh) { sheets.pop(); renderSheet(); }
+    showError(e.message || String(e));
+  }
+}
+
+/* ----- Menge eingeben ----- */
+// sh: { type:'amount', parent, item, grams }
+function openAmount(parent, item) {
+  openSheet({ type: 'amount', parent, item, grams: '' });
+}
+
+SHEETS.amount = (sh) => {
+  const it = sh.item;
+  const isRecipe = !!it.recipeId;
+  const rest = isRecipe ? Math.max(0, it.rest) : null;
+  const missing = it.missing || [];
+  const names = { kcal: 'Kalorien', protein: 'Protein', carbs: 'Kohlenhydrate', fat: 'Fett', sugar: 'Zucker' };
+  const per100 = `${n0(it.kcal)} kcal · P ${n1(it.protein)} · KH ${n1(it.carbs)} · F ${n1(it.fat)} · Zucker ${n1(it.sugar)} g`;
+  return {
+    title: 'Menge',
+    html: `
+      <div class="picked">
+        <div class="name">${esc(it.name)}</div>
+        <div class="sub">${esc([it.brand, 'je 100 g: ' + per100].filter(Boolean).join(' — '))}</div>
+        ${isRecipe ? `<div class="sub">Noch ${n0(rest)} g im Topf</div>` : ''}
+      </div>
+      ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
+      <div class="field"><label>Menge</label>
+        <div class="gram-row"><input class="input" id="grams" inputmode="decimal" placeholder="0" value="${esc(sh.grams)}"><span>g</span></div>
+      </div>
+      <div class="preview" id="preview">${amountPreview(sh)}</div>
+      <div id="sugar-line" style="margin:-4px 0 14px">${amountSugar(sh)}</div>
+      <button class="btn" id="amount-ok" data-a="amount-ok" ${numOr0(sh.grams) > 0 ? '' : 'disabled'}>${sh.parent.mode === 'entry' ? 'Hinzufügen' : 'Zur Zutatenliste'}</button>
+      ${!isRecipe ? '<button class="btn light" data-a="edit-food">Werte bearbeiten</button>' : ''}`,
+    after: () => {
+      const g = $('#grams');
+      g.addEventListener('input', () => {
+        sh.grams = g.value;
+        $('#preview').innerHTML = amountPreview(sh);
+        $('#sugar-line').innerHTML = amountSugar(sh);
+        $('#amount-ok').disabled = !(numOr0(sh.grams) > 0);
+      });
+      g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && numOr0(sh.grams) > 0) { ev.preventDefault(); amountOk(sh); } });
+      setTimeout(() => g.focus(), 60);
+    },
+  };
+};
+
+function amountPreview(sh) {
+  const v = scale(sh.item, numOr0(sh.grams));
+  return `<div><b>${n0(v.kcal)}</b><span>kcal</span></div>
+    <div><b style="color:var(--protein)">${n1(v.protein)}</b><span>Protein</span></div>
+    <div><b style="color:var(--carbs)">${n1(v.carbs)}</b><span>KH</span></div>
+    <div><b style="color:var(--fat)">${n1(v.fat)}</b><span>Fett</span></div>`;
+}
+function amountSugar(sh) {
+  const v = scale(sh.item, numOr0(sh.grams));
+  return v.sugar > 0.05 ? sugarBadge(sh.item.sugarClass, v.sugar) : '';
+}
+
+async function amountOk(sh) {
+  const grams = numOr0(sh.grams);
+  if (!(grams > 0)) return;
+  const btn = $('#amount-ok');
+  if (btn) btn.disabled = true;
+  const it = sh.item;
+  const parent = sh.parent;
+
+  if (parent.mode === 'ingredient') {
+    // Zutat ins Rezept übernehmen (Open-Food-Facts-Produkte vorher in die gemeinsame DB)
+    const food = await ensureSaved(it);
+    if (!food) { if (btn) btn.disabled = false; return; }
+    const draft = parent.recipeSheet.draft;
+    draft.ingredients.push({
+      name: food.name, grams: String(r1(grams)).replace('.', ','),
+      kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat, sugar: food.sugar, sugarClass: food.sugarClass,
+    });
+    // zurück zum Rezept-Editor
+    while (sheets.length && topSheet() !== parent.recipeSheet) sheets.pop();
+    renderSheet();
+    return;
+  }
+
+  let foodId = null;
+  if (!it.recipeId) {
+    const food = await ensureSaved(it);
+    if (!food) { if (btn) btn.disabled = false; return; }
+    foodId = food.id || null;
+  }
+  const v = scale(it, grams);
+  const entry = await guarded(() => api('entry_add', {
+    day: parent.day, slot: parent.slot, name: it.name, grams: r1(grams),
+    ...v, sugarClass: it.sugarClass, foodId, recipeId: it.recipeId || null,
+  }));
+  if (!entry) { if (btn) btn.disabled = false; return; }
+  S.entries.push(entry);
+  if (it.recipeId) {
+    const r = S.recipes.find((x) => x.id === it.recipeId);
+    if (r) r.consumedG = (Number(r.consumedG) || 0) + r1(grams);
+  }
+  rememberRecent(it, foodId);
+  closeAllSheets();
+  render();
+  toast(`${it.name} eingetragen`);
+}
+
+// Produkte aus Open Food Facts (oder geänderte) in die gemeinsame Datenbank übernehmen
+async function ensureSaved(it) {
+  if (it.id && !it.dirty) return it;
+  if (!it.id && it.source !== 'off' && !it.dirty && !it.barcode) return it; // z. B. aus "zuletzt verwendet" ohne DB-Eintrag
+  const saved = await guarded(() => api('food_save', {
+    id: it.id || null, name: it.name, brand: it.brand, barcode: it.barcode || null,
+    kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, sugar: it.sugar,
+    sugarClass: it.sugarClass, source: it.source === 'off' ? 'off' : 'eigen',
+  }));
+  if (!saved) return null;
+  const f = fromDb(saved);
+  Object.assign(it, f, { dirty: false, missing: [] });
+  return f;
+}
+
+function rememberRecent(it, foodId) {
+  if (it.recipeId) return;
+  const rec = { name: it.name, foodId, kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, sugar: it.sugar, sugarClass: it.sugarClass };
+  S.recent = [rec, ...S.recent.filter((r) => r.name.toLowerCase() !== it.name.toLowerCase())].slice(0, 8);
+}
+
+/* ----- Manuell eintragen / Werte bearbeiten ----- */
+// sh: { type:'manual', parent, form, base, note, saveDb, sugarTouched }
+function openManual(parent, base = {}, note = '') {
+  const form = {
+    name: base.name || '', brand: base.brand || '',
+    kcal: strNum(base.kcal), protein: strNum(base.protein), carbs: strNum(base.carbs), fat: strNum(base.fat), sugar: strNum(base.sugar),
+    sugarClass: base.sugarClass || suggestSugarClass(base.name || ''),
+  };
+  openSheet({ type: 'manual', parent, form, base, note, saveDb: true, sugarTouched: !!base.sugarClass });
+}
+
+SHEETS.manual = (sh) => {
+  const f = sh.form;
+  const editing = !!sh.base.id || sh.base.source === 'off';
+  const num = (k, label) => `<div class="field"><label>${label}</label><input class="input" inputmode="decimal" data-mf="${k}" value="${esc(f[k])}" placeholder="0"></div>`;
+  return {
+    title: editing ? 'Werte bearbeiten' : 'Manuell eintragen',
+    html: `
+      ${sh.note ? `<div class="warn">${esc(sh.note)}</div>` : ''}
+      <div class="field"><label>Name</label><input class="input" data-mf="name" value="${esc(f.name)}" autocapitalize="sentences"></div>
+      <div class="field"><label>Marke (optional)</label><input class="input" data-mf="brand" value="${esc(f.brand)}"></div>
+      ${sh.base.barcode ? `<div class="hint" style="padding-top:0">Barcode ${esc(sh.base.barcode)}</div>` : ''}
+      <div class="sec">Nährwerte je 100 g</div>
+      <div class="grid2">${num('kcal', 'Kalorien (kcal)')}${num('protein', 'Protein (g)')}${num('carbs', 'Kohlenhydrate (g)')}${num('fat', 'Fett (g)')}</div>
+      ${num('sugar', 'davon Zucker (g)')}
+      <div class="field"><label>Zucker-Einordnung (WHO)</label>
+        <div class="seg" id="seg">${segButtons(f.sugarClass)}</div>
+      </div>
+      ${editing ? '' : `<label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="savedb" ${sh.saveDb ? 'checked' : ''} style="width:20px;height:20px"> Für euch beide in der Datenbank speichern</label>`}
+      <button class="btn" data-a="manual-ok" id="manual-ok">Weiter</button>`,
+    after: () => {
+      document.querySelectorAll('[data-mf]').forEach((inp) => inp.addEventListener('input', () => {
+        f[inp.dataset.mf] = inp.value;
+        if (inp.dataset.mf === 'name' && !sh.sugarTouched) {
+          f.sugarClass = suggestSugarClass(inp.value);
+          $('#seg').innerHTML = segButtons(f.sugarClass);
+        }
+      }));
+      const cb = $('#savedb');
+      if (cb) cb.addEventListener('change', () => { sh.saveDb = cb.checked; });
+    },
+  };
+};
+function segButtons(cur) {
+  return ['f', 'n', 'g'].map((c) => `<button class="${c} ${cur === c ? 'on' : ''}" data-a="seg" data-v="${c}">${SUGAR[c].label}</button>`).join('');
+}
+
+async function manualOk(sh) {
+  const f = sh.form;
+  if (!f.name.trim()) { showError('Bitte einen Namen eintragen.'); return; }
+  const vals = {};
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar']) {
+    const v = parseNum(f[k]);
+    if (f[k].trim() !== '' && (!Number.isFinite(v) || v < 0)) { showError('Bitte nur Zahlen bei den Nährwerten.'); return; }
+    vals[k] = Number.isFinite(v) ? v : 0;
+  }
+  const item = {
+    id: sh.base.id || null, name: f.name.trim(), brand: f.brand.trim(), barcode: sh.base.barcode || '',
+    ...vals, sugarClass: f.sugarClass, source: sh.base.source === 'off' ? 'off' : 'eigen', missing: [],
+  };
+  const editing = !!sh.base.id || sh.base.source === 'off';
+  if (editing || sh.saveDb) {
+    item.dirty = true;
+    const btn = $('#manual-ok');
+    if (btn) btn.disabled = true;
+    const saved = await ensureSaved(item);
+    if (btn) btn.disabled = false;
+    if (!saved) return;
+    toast('In der Datenbank gespeichert');
+  }
+  const parent = sh.parent;
+  // Manuell- und ggf. altes Mengen-Sheet schließen, dann Menge zum (neuen) Produkt
+  sheets.pop();
+  if (topSheet() && topSheet().type === 'amount') sheets.pop();
+  openAmount(parent, item);
+}
+
+/* ----- Rezept-Editor ----- */
+// sh: { type:'recipe', draft:{ id, name, ingredients:[{..., grams:'string'}], cookedWeight:'string', consumedG, reset } }
+function openRecipe(r) {
+  const draft = r ? {
+    id: r.id, name: r.name, consumedG: Number(r.consumedG) || 0, reset: false,
+    cookedWeight: strNum(r.cookedWeight),
+    ingredients: (r.ingredients || []).map((i) => ({ ...i, grams: strNum(i.grams) })),
+  } : { id: null, name: '', consumedG: 0, reset: false, cookedWeight: '', ingredients: [] };
+  openSheet({ type: 'recipe', draft });
+}
+
+function draftAsRecipe(d) {
+  return {
+    cookedWeight: numOr0(d.cookedWeight),
+    ingredients: d.ingredients.map((i) => ({ ...i, grams: numOr0(i.grams) })),
+  };
+}
+
+SHEETS.recipe = (sh) => {
+  const d = sh.draft;
+  const rest = Math.max(0, numOr0(d.cookedWeight) - (d.reset ? 0 : d.consumedG));
+  return {
+    title: d.id ? 'Rezept' : 'Neues Rezept',
+    html: `
+      <div class="field"><label>Name</label><input class="input" id="rname" value="${esc(d.name)}" placeholder="z. B. Chili con Carne" autocapitalize="sentences"></div>
+      <div class="sec">Zutaten (roh)</div>
+      ${d.ingredients.length ? `<div class="list">${d.ingredients.map((i, idx) => `
+        <div class="ing">
+          <div class="main"><div class="name">${esc(i.name)}</div><div class="sub" style="font-size:13px;color:var(--muted)">${n0(i.kcal)} kcal / 100 g</div></div>
+          <input class="g" inputmode="decimal" data-ig="${idx}" value="${esc(i.grams)}"><span style="color:var(--muted);font-weight:600">g</span>
+          <button class="del" data-a="ing-del" data-i="${idx}" aria-label="Entfernen">×</button>
+        </div>`).join('')}</div>` : '<div class="hint" style="padding-top:0">Noch keine Zutaten.</div>'}
+      <button class="add-btn" data-a="ing-add">+ Zutat hinzufügen</button>
+      <div class="field" style="margin-top:16px"><label>Gewicht nach dem Kochen (g)</label>
+        <input class="input" id="cw" inputmode="decimal" value="${esc(d.cookedWeight)}" placeholder="z. B. 1450"></div>
+      <div class="sumline" id="rsum">${recipeSummary(d)}</div>
+      ${d.id ? `<div class="hint" style="padding-top:0" id="rrest">${d.reset ? 'Wird als <b>neu gekocht</b> gespeichert: voller Topf.' : `Rest im Topf: ${n0(rest)} g`}</div>` : ''}
+      <button class="btn" data-a="recipe-save">Speichern</button>
+      ${d.id ? `<button class="btn light" data-a="recipe-reset">Neu gekocht (Topf wieder voll)</button>
+      <button class="btn danger" data-a="recipe-del">Rezept löschen</button>` : ''}`,
+    after: () => {
+      $('#rname').addEventListener('input', (ev) => { d.name = ev.target.value; });
+      $('#cw').addEventListener('input', (ev) => { d.cookedWeight = ev.target.value; $('#rsum').innerHTML = recipeSummary(d); });
+      document.querySelectorAll('[data-ig]').forEach((inp) => inp.addEventListener('input', () => {
+        d.ingredients[Number(inp.dataset.ig)].grams = inp.value;
+        $('#rsum').innerHTML = recipeSummary(d);
+      }));
+    },
+  };
+};
+
+function recipeSummary(d) {
+  const { totals, per100 } = recipeTotals(draftAsRecipe(d));
+  const cw = numOr0(d.cookedWeight);
+  if (!d.ingredients.length) return '';
+  const head = `Roh: ${n0(totals.raw)} g · ${n0(totals.kcal)} kcal gesamt`;
+  if (!(cw > 0)) return `${head}<br><span>Kochgewicht eintragen, dann rechne ich die Werte pro 100 g aus.</span>`;
+  return `${head}<br>→ ${n0(per100.kcal)} kcal pro 100 g fertiges Gericht <span>(P ${n1(per100.protein)} · KH ${n1(per100.carbs)} · F ${n1(per100.fat)})</span>`;
+}
+
+async function recipeSave(sh) {
+  const d = sh.draft;
+  if (!d.name.trim()) { showError('Bitte einen Namen für das Rezept eintragen.'); return; }
+  const cw = parseNum(d.cookedWeight);
+  if (!(cw > 0)) { showError('Bitte das Gewicht nach dem Kochen eintragen.'); return; }
+  if (!d.ingredients.length) { showError('Bitte mindestens eine Zutat hinzufügen.'); return; }
+  const ingredients = d.ingredients.map((i) => ({
+    name: i.name, grams: numOr0(i.grams), kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, sugar: i.sugar, sugarClass: i.sugarClass,
+  }));
+  const saved = await guarded(() => api('recipe_save', { id: d.id, name: d.name.trim(), ingredients, cookedWeight: cw, reset: !!d.reset }));
+  if (!saved) return;
+  const idx = S.recipes.findIndex((r) => r.id === saved.id);
+  if (idx >= 0) S.recipes.splice(idx, 1);
+  S.recipes.unshift(saved);
+  closeAllSheets();
+  render();
+  toast('Rezept gespeichert');
+}
+
+/* ---------- Aktionen (Event-Delegation) ---------- */
+
+document.addEventListener('click', async (ev) => {
+  const el = ev.target.closest('[data-a]');
+  if (!el) return;
+  const a = el.dataset.a;
+  const sh = topSheet();
+
+  switch (a) {
+    case 'err-close': S.error = ''; renderError(); break;
+    case 'tab': S.tab = el.dataset.v; render(); window.scrollTo(0, 0); break;
+    case 'day': S.dayOffset = Number(el.dataset.v); render(); break;
+
+    case 'water': {
+      const day = dayKey(S.dayOffset);
+      const before = Number(S.water[day]) || 0;
+      const ml = Math.max(0, before + Number(el.dataset.v));
+      if (ml === before) break;
+      S.water[day] = ml;
+      render();
+      const ok = await guarded(() => api('water_set', { day, ml }));
+      if (!ok) { S.water[day] = before; render(); }
+      break;
+    }
+
+    case 'entry-del': {
+      const e = S.entries.find((x) => x.id === el.dataset.id);
+      if (!e || !confirm(`„${e.name}“ löschen?`)) break;
+      const ok = await guarded(() => api('entry_delete', { id: e.id }));
+      if (!ok) break;
+      S.entries = S.entries.filter((x) => x.id !== e.id);
+      if (e.recipe_id) {
+        const r = S.recipes.find((x) => x.id === e.recipe_id);
+        if (r) r.consumedG = Math.max(0, (Number(r.consumedG) || 0) - Number(e.grams));
+      }
+      render();
+      break;
+    }
+
+    case 'add':
+      openSheet({ type: 'pick', mode: 'entry', slot: el.dataset.slot, day: dayKey(S.dayOffset), q: '', local: [], off: [], offState: 'idle' });
+      break;
+
+    case 'goals':
+      openSheet({ type: 'goals', form: { protein: String(S.goals.protein), carbs: String(S.goals.carbs), fat: String(S.goals.fat) } });
+      break;
+    case 'goals-save': {
+      const g = { protein: numOr0(sh.form.protein), carbs: numOr0(sh.form.carbs), fat: numOr0(sh.form.fat) };
+      const saved = await guarded(() => api('goals_save', g));
+      if (!saved) break;
+      S.goals = saved;
+      closeAllSheets();
+      render();
+      toast('Ziele gespeichert');
+      break;
+    }
+    case 'pin-change': {
+      const pin = prompt('Neue PIN (4–8 Ziffern):');
+      if (pin === null) break;
+      const ok = await guarded(() => api('pin_change', { pin: pin.trim() }));
+      if (!ok) break;
+      S.login.pin = pin.trim();
+      try { localStorage.setItem(LS_KEY, JSON.stringify(S.login)); } catch (e) { /* egal */ }
+      toast('PIN geändert');
+      break;
+    }
+    case 'logout':
+      if (!confirm('Abmelden?')) break;
+      try { localStorage.removeItem(LS_KEY); } catch (e) { /* egal */ }
+      S.login = null;
+      closeAllSheets();
+      render();
+      break;
+
+    case 'sheet-bg':
+      // Rezept-Entwurf nicht durch versehentliches Tippen daneben verlieren
+      if (sheets.some((s) => s.type === 'recipe')) break;
+      closeAllSheets();
+      break;
+    case 'sheet-close':
+      if (sheets.some((s) => s.type === 'recipe') && topSheet().type !== 'recipe') {
+        stopScanner();
+        while (topSheet().type !== 'recipe') sheets.pop();
+        renderSheet();
+        break;
+      }
+      closeAllSheets();
+      break;
+    case 'sheet-back': closeSheet(); break;
+
+    case 'off-search': offSearch(sh); break;
+    case 'scan': openSheet({ type: 'scan' }); break;
+    case 'code-go': {
+      const code = ($('#code').value || '').replace(/\D/g, '');
+      if (code.length >= 8) handleBarcode(sh, code);
+      else showError('Bitte die ganze Nummer unter dem Barcode eintippen (8 oder 13 Ziffern).');
+      break;
+    }
+    case 'manual': openManual(sh, { name: sh.q.trim() }); break;
+
+    case 'pick-item': {
+      const i = Number(el.dataset.i);
+      let item;
+      if (el.dataset.src === 'recipe') {
+        const r = openRecipes()[i];
+        const { per100, sugarClass } = recipeTotals(r);
+        item = { recipeId: r.id, name: r.name, brand: '', ...per100, sugarClass, rest: r.cookedWeight - r.consumedG };
+      } else if (el.dataset.src === 'recent') {
+        const r = S.recent[i];
+        item = { id: r.foodId || null, name: r.name, brand: '', kcal: Number(r.kcal), protein: Number(r.protein), carbs: Number(r.carbs), fat: Number(r.fat), sugar: Number(r.sugar), sugarClass: r.sugarClass, source: 'recent' };
+      } else if (el.dataset.src === 'local') {
+        item = { ...sh.local[i] };
+      } else {
+        item = { ...sh.off[i] };
+      }
+      openAmount(sh, item);
+      break;
+    }
+
+    case 'amount-ok': amountOk(sh); break;
+    case 'edit-food': openManual(sh.parent, sh.item); break;
+
+    case 'seg':
+      sh.form.sugarClass = el.dataset.v;
+      sh.sugarTouched = true;
+      $('#seg').innerHTML = segButtons(sh.form.sugarClass);
+      break;
+    case 'manual-ok': manualOk(sh); break;
+
+    case 'recipe-new': openRecipe(null); break;
+    case 'recipe-open': openRecipe(S.recipes.find((r) => r.id === el.dataset.id)); break;
+    case 'ing-add':
+      openSheet({ type: 'pick', mode: 'ingredient', recipeSheet: sh, q: '', local: [], off: [], offState: 'idle' });
+      break;
+    case 'ing-del':
+      sh.draft.ingredients.splice(Number(el.dataset.i), 1);
+      renderSheet();
+      break;
+    case 'recipe-save': recipeSave(sh); break;
+    case 'recipe-reset': {
+      const v = prompt('Neues Gewicht nach dem Kochen (g):', sh.draft.cookedWeight);
+      if (v === null) break;
+      if (!(parseNum(v) > 0)) { showError('Bitte ein Gewicht in Gramm eintragen.'); break; }
+      sh.draft.cookedWeight = v.trim();
+      sh.draft.reset = true;
+      renderSheet();
+      break;
+    }
+    case 'recipe-del': {
+      if (!confirm(`Rezept „${sh.draft.name}“ wirklich löschen? Es ist dann auch für die anderen weg.`)) break;
+      const ok = await guarded(() => api('recipe_delete', { id: sh.draft.id }));
+      if (!ok) break;
+      S.recipes = S.recipes.filter((r) => r.id !== sh.draft.id);
+      closeAllSheets();
+      render();
+      break;
+    }
+    default: break;
+  }
+});
+
+/* ---------- Start & Tageswechsel ---------- */
+
+// Um Mitternacht (oder nach dem Aufwecken der App) alles neu laden
+async function checkDay() {
+  if (!S.login) return;
+  if (dayKey(0) !== S.today) await start();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !S.login) return;
+  if (dayKey(0) !== S.today) { checkDay(); return; }
+  // still aktualisieren (z. B. Rezept-Restbestand, den der andere verändert hat)
+  if (!sheets.length) guarded(loadAll).then(() => { if (!sheets.length) render(); });
+});
+setInterval(checkDay, 60 * 1000);
+
+(function init() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+    if (saved && saved.name && saved.pin) S.login = saved;
+  } catch (e) { /* kein Speicher verfügbar */ }
+  if (S.login) start();
+  else render();
+})();
