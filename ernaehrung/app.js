@@ -112,6 +112,7 @@ const S = {
   entries: [],
   water: {},
   waterSizes: { glass: 250, bottle: 500 },
+  lastGrams: {}, // zuletzt gegessene Menge je Lebensmittel (Name klein geschrieben)
   recent: [],
   recipes: [],
   loading: false,
@@ -182,6 +183,7 @@ async function loadAll() {
   S.entries = d.entries || [];
   S.water = d.water || {};
   S.waterSizes = d.waterSizes || S.waterSizes;
+  S.lastGrams = d.lastGrams || {};
   S.recent = d.recent || [];
   S.recipes = d.recipes || [];
 }
@@ -706,7 +708,10 @@ async function handleBarcode(sh, raw) {
 /* ----- Menge eingeben ----- */
 // sh: { type:'amount', parent, item, grams }
 function openAmount(parent, item) {
-  openSheet({ type: 'amount', parent, item, grams: '' });
+  // Beim Essen die zuletzt gegessene Menge vorschlagen (bei Rezept-Zutaten nicht)
+  const last = parent.mode === 'entry' ? S.lastGrams[String(item.name || '').toLowerCase()] : null;
+  const grams = last > 0 ? strNum(last) : '';
+  openSheet({ type: 'amount', parent, item, grams, fromLast: !!grams });
 }
 
 SHEETS.amount = (sh) => {
@@ -725,7 +730,7 @@ SHEETS.amount = (sh) => {
         ${isRecipe ? `<div class="sub">Noch ${n0(rest)} g im Topf</div>` : ''}
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
-      <div class="field"><label>Menge</label>
+      <div class="field"><label>Menge${sh.fromLast ? ' <span style="font-weight:500">· wie beim letzten Mal</span>' : ''}</label>
         <div class="gram-row"><input class="input" id="grams" inputmode="decimal" placeholder="0" value="${esc(sh.grams)}"><span>g</span></div>
       </div>
       <div class="preview" id="preview">${amountPreview(sh)}</div>
@@ -741,7 +746,7 @@ SHEETS.amount = (sh) => {
         $('#amount-ok').disabled = !(numOr0(sh.grams) > 0);
       });
       g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && numOr0(sh.grams) > 0) { ev.preventDefault(); amountOk(sh); } });
-      setTimeout(() => g.focus(), 60);
+      setTimeout(() => { g.focus(); if (g.value) g.select(); }, 60);
     },
   };
 };
@@ -799,6 +804,7 @@ async function amountOk(sh) {
     if (r) r.consumedG = (Number(r.consumedG) || 0) + r1(grams);
   }
   rememberRecent(it, foodId);
+  S.lastGrams[it.name.toLowerCase()] = r1(grams);
   closeAllSheets();
   render();
   toast(`${it.name} eingetragen`);
