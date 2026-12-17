@@ -200,7 +200,7 @@ function render() {
     <div class="wrap">
       <div class="top">
         <h1>${S.tab === 'tracker' ? 'Ernährung' : 'Rezepte'}</h1>
-        ${S.tab === 'tracker' ? `<button class="icon-btn" data-a="goals" aria-label="Ziele">${ICON.gear}</button>` : `<button class="icon-btn" data-a="recipe-new" aria-label="Neues Rezept" style="font-size:24px;font-weight:500">+</button>`}
+        ${S.tab === 'tracker' ? `<button class="icon-btn" data-a="goals" aria-label="Einstellungen">${ICON.gear}</button>` : `<button class="icon-btn" data-a="recipe-new" aria-label="Neues Rezept" style="font-size:24px;font-weight:500">+</button>`}
       </div>
       ${S.loading ? '<div class="hint"><span class="spin"></span>Lade …</div>' : body}
     </div>
@@ -378,17 +378,49 @@ function renderSheet() {
 
 const SHEETS = {};
 
-/* ----- Ziele ----- */
+/* ----- Design (Auto / Hell / Dunkel), pro Gerät gespeichert ----- */
+const THEME_KEY = 'et_theme';
+const THEMES = [['auto', 'Auto'], ['light', 'Hell'], ['dark', 'Dunkel']];
+function getTheme() {
+  try { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; }
+}
+function applyTheme(t) {
+  const root = document.documentElement;
+  if (t === 'auto') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', t);
+  // Farbe der Statusleiste an den Hintergrund anpassen
+  const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && bg) meta.setAttribute('content', bg);
+}
+function setTheme(t) {
+  try { if (t === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, t); } catch (e) { /* egal */ }
+  applyTheme(t);
+}
+if (window.matchMedia) {
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  const onSys = () => { if (getTheme() === 'auto') applyTheme('auto'); };
+  if (mq.addEventListener) mq.addEventListener('change', onSys); else if (mq.addListener) mq.addListener(onSys);
+}
+function themeButtons() {
+  const cur = getTheme();
+  return THEMES.map(([v, l]) => `<button class="t ${cur === v ? 'on' : ''}" data-a="theme" data-v="${v}">${l}</button>`).join('');
+}
+
+/* ----- Einstellungen: Ziele, Design, Konto ----- */
 SHEETS.goals = (sh) => ({
-  title: 'Ziele',
+  title: 'Einstellungen',
   html: `
+    <div class="sec" style="margin-top:4px">Ziele</div>
     <div class="grid3">
       <div class="field"><label>Protein (g)</label><input class="input" inputmode="decimal" data-f="protein" value="${esc(sh.form.protein)}"></div>
       <div class="field"><label>Kohlenh. (g)</label><input class="input" inputmode="decimal" data-f="carbs" value="${esc(sh.form.carbs)}"></div>
       <div class="field"><label>Fett (g)</label><input class="input" inputmode="decimal" data-f="fat" value="${esc(sh.form.fat)}"></div>
     </div>
     <div class="sumline">= <span id="goal-kcal">${n0(goalFormKcal(sh.form))}</span> kcal pro Tag <span>(automatisch)</span></div>
-    <button class="btn" data-a="goals-save">Speichern</button>
+    <button class="btn" data-a="goals-save">Ziele speichern</button>
+    <div class="sec" style="margin-top:26px">Design</div>
+    <div class="seg" id="theme-seg">${themeButtons()}</div>
     <div class="sec" style="margin-top:26px">Konto</div>
     <div class="hint" style="padding-top:0">Angemeldet als <b>${esc(S.login.name)}</b></div>
     <button class="btn light" data-a="pin-change">PIN ändern</button>
@@ -974,6 +1006,10 @@ document.addEventListener('click', async (ev) => {
     case 'goals':
       openSheet({ type: 'goals', form: { protein: String(S.goals.protein), carbs: String(S.goals.carbs), fat: String(S.goals.fat) } });
       break;
+    case 'theme':
+      setTheme(el.dataset.v);
+      $('#theme-seg').innerHTML = themeButtons();
+      break;
     case 'goals-save': {
       const g = { protein: numOr0(sh.form.protein), carbs: numOr0(sh.form.carbs), fat: numOr0(sh.form.fat) };
       const saved = await guarded(() => api('goals_save', g));
@@ -1105,6 +1141,7 @@ document.addEventListener('visibilitychange', () => {
 setInterval(checkDay, 60 * 1000);
 
 (function init() {
+  applyTheme(getTheme());
   try {
     const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
     if (saved && saved.name && saved.pin) S.login = saved;

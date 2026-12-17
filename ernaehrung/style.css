@@ -12,7 +12,55 @@
   --green: #16a34a;
   --orange: #d97706;
   --shadow: 0 1px 3px rgba(28, 28, 26, .06), 0 1px 2px rgba(28, 28, 26, .04);
+  --btn: #1c1c1a;
+  --seg-on: #ffffff;
+  --on-btn: #ffffff;
+  --link: #2563eb;
+  --focus: #b9b6ae;
+  --f-bg: #fde8e8; --f-tx: #dc2626;
+  --n-bg: #e3f5e9; --n-tx: #15803d;
+  --g-bg: #fdf0dc; --g-tx: #b45309;
+  --warn-bg: #fdf0dc; --warn-tx: #92400e;
+  --err-bg: #fde8e8; --err-tx: #991b1b; --err-line: #f8c4c4;
+  --tabbar: rgba(255, 255, 255, .94);
+  --backdrop: rgba(20, 20, 18, .35);
   --radius: 16px;
+  color-scheme: light;
+}
+/* Dunkel (Graphit wie im Schichtplaner): bei "Dunkel" oder bei "Auto", wenn das iPhone dunkel ist */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e0e10; --card: #1a1a1d; --ink: #f4f4f5; --muted: #a1a1aa;
+    --line: #2c2c31; --soft: #26262b;
+    --protein: #60a5fa; --carbs: #fbbf24; --fat: #a78bfa;
+    --red: #f87171; --green: #4ade80; --orange: #fbbf24;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5);
+    --btn: #f4f4f5; --on-btn: #111113; --seg-on: #3a3a40; --link: #60a5fa; --focus: #52525b;
+    --f-bg: #3a1616; --f-tx: #fca5a5;
+    --n-bg: #12301c; --n-tx: #86efac;
+    --g-bg: #3a2a0e; --g-tx: #fcd34d;
+    --warn-bg: #3a2a0e; --warn-tx: #fcd34d;
+    --err-bg: #3a1414; --err-tx: #fecaca; --err-line: #7f1d1d;
+    --tabbar: rgba(22, 22, 25, .92);
+    --backdrop: rgba(0, 0, 0, .6);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e0e10; --card: #1a1a1d; --ink: #f4f4f5; --muted: #a1a1aa;
+  --line: #2c2c31; --soft: #26262b;
+  --protein: #60a5fa; --carbs: #fbbf24; --fat: #a78bfa;
+  --red: #f87171; --green: #4ade80; --orange: #fbbf24;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5);
+  --btn: #f4f4f5; --on-btn: #111113; --seg-on: #3a3a40; --link: #60a5fa; --focus: #52525b;
+  --f-bg: #3a1616; --f-tx: #fca5a5;
+  --n-bg: #12301c; --n-tx: #86efac;
+  --g-bg: #3a2a0e; --g-tx: #fcd34d;
+  --warn-bg: #3a2a0e; --warn-tx: #fcd34d;
+  --err-bg: #3a1414; --err-tx: #fecaca; --err-line: #7f1d1d;
+  --tabbar: rgba(22, 22, 25, .92);
+  --backdrop: rgba(0, 0, 0, .6);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); }
@@ -35,7 +83,7 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 /* Tage */
 .days { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--soft); border-radius: 12px; padding: 4px; margin-bottom: 14px; }
 .days button { padding: 9px 0; border-radius: 9px; font-weight: 600; color: var(--muted); font-size: 15px; }
-.days button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.days button.on { background: var(--seg-on); color: var(--ink); box-shadow: var(--shadow); }
 
 .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px; }
 
@@ -76,12 +124,12 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .add-btn { width: 100%; margin-top: 8px; padding: 11px; border-radius: 12px; background: var(--soft); font-weight: 600; font-size: 15px; }
 
 .badge { display: inline-block; font-size: 11.5px; font-weight: 650; padding: 1px 7px; border-radius: 20px; white-space: nowrap; }
-.badge.f { background: #fde8e8; color: var(--red); }
-.badge.n { background: #e3f5e9; color: #15803d; }
-.badge.g { background: #fdf0dc; color: #b45309; }
+.badge.f { background: var(--f-bg); color: var(--f-tx); }
+.badge.n { background: var(--n-bg); color: var(--n-tx); }
+.badge.g { background: var(--g-bg); color: var(--g-tx); }
 
 /* Tab-Leiste */
-.tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top: 1px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--tabbar); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top: 1px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
 .tabbar button { flex: 1; max-width: 280px; padding: 9px 0 8px; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .tabbar button svg { width: 24px; height: 24px; }
 .tabbar button.on { color: var(--ink); }
@@ -96,20 +144,20 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .empty { text-align: center; color: var(--muted); padding: 32px 16px; }
 
 /* Buttons */
-.btn { display: block; width: 100%; padding: 14px; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 650; font-size: 16px; text-align: center; }
+.btn { display: block; width: 100%; padding: 14px; border-radius: 14px; background: var(--btn); color: var(--on-btn); font-weight: 650; font-size: 16px; text-align: center; }
 .btn:disabled { opacity: .35; }
 .btn.light { background: var(--soft); color: var(--ink); }
 .btn.danger { background: none; color: var(--red); }
 .btn + .btn { margin-top: 8px; }
-.link { color: var(--protein); font-weight: 600; font-size: 15px; }
+.link { color: var(--link); font-weight: 600; font-size: 15px; }
 
 /* Bottom Sheet */
-.sheet-bg { position: fixed; inset: 0; background: rgba(20, 20, 18, .35); z-index: 20; animation: fade .18s ease; }
+.sheet-bg { position: fixed; inset: 0; background: var(--backdrop); z-index: 20; animation: fade .18s ease; }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 92vh; max-height: 92dvh; background: var(--bg); border-radius: 20px 20px 0 0; z-index: 21; display: flex; flex-direction: column; animation: up .22s ease; max-width: 560px; margin: 0 auto; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 8px; }
 .sheet-head h3 { margin: 0; font-size: 18px; }
 .sheet-head .x { width: 34px; height: 34px; border-radius: 50%; background: var(--soft); font-size: 18px; display: grid; place-items: center; }
-.sheet-head .back { font-weight: 600; color: var(--protein); }
+.sheet-head .back { font-weight: 600; color: var(--link); }
 .sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 4px 16px calc(env(safe-area-inset-bottom) + 18px); }
 @keyframes up { from { transform: translateY(40px); opacity: .6; } }
 @keyframes fade { from { opacity: 0; } }
@@ -118,12 +166,12 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .field { margin-bottom: 12px; }
 .field label { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
 .input { width: 100%; padding: 12px 13px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); outline: none; }
-.input:focus { border-color: #b9b6ae; }
+.input:focus { border-color: var(--focus); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .searchrow { display: flex; gap: 8px; margin-bottom: 12px; }
 .searchrow .input { flex: 1; }
-.scan-btn { flex: 0 0 auto; width: 50px; border-radius: 12px; background: var(--ink); color: #fff; display: grid; place-items: center; }
+.scan-btn { flex: 0 0 auto; width: 50px; border-radius: 12px; background: var(--btn); color: var(--on-btn); display: grid; place-items: center; }
 .scan-btn svg { width: 24px; height: 24px; }
 
 .sec { font-size: 13px; color: var(--muted); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 6px; }
@@ -135,7 +183,7 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .item .sub { font-size: 13px; color: var(--muted); }
 .item .kc { font-size: 14px; color: var(--muted); white-space: nowrap; }
 .hint { font-size: 14px; color: var(--muted); padding: 10px 2px; }
-.warn { background: #fdf0dc; color: #92400e; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
+.warn { background: var(--warn-bg); color: var(--warn-tx); border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; }
 
 .picked { margin-bottom: 14px; }
 .picked .name { font-size: 19px; font-weight: 700; }
@@ -149,9 +197,10 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .seg button { padding: 10px 4px; border-radius: 10px; background: var(--card); border: 1.5px solid var(--line); font-size: 13.5px; font-weight: 650; }
-.seg button.on.f { border-color: var(--red); color: var(--red); background: #fde8e8; }
-.seg button.on.n { border-color: var(--green); color: #15803d; background: #e3f5e9; }
-.seg button.on.g { border-color: var(--orange); color: #b45309; background: #fdf0dc; }
+.seg button.on.f { border-color: var(--f-tx); color: var(--f-tx); background: var(--f-bg); }
+.seg button.on.n { border-color: var(--n-tx); color: var(--n-tx); background: var(--n-bg); }
+.seg button.on.g { border-color: var(--g-tx); color: var(--g-tx); background: var(--g-bg); }
+.seg button.on.t { border-color: var(--ink); background: var(--soft); }
 
 .ing { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .ing:last-child { border-bottom: 0; }
@@ -170,8 +219,8 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .login p { color: var(--muted); margin: 0 0 22px; }
 
 /* Fehler / Toast */
-.errbox { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; max-width: 536px; margin: 0 auto; background: #fde8e8; color: #991b1b; border: 1px solid #f8c4c4; border-radius: 12px; padding: 11px 40px 11px 13px; font-size: 14px; z-index: 50; }
-.errbox button { position: absolute; right: 8px; top: 6px; font-size: 20px; color: #991b1b; width: 28px; height: 28px; }
-#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 80px); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; z-index: 40; white-space: nowrap; }
+.errbox { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; max-width: 536px; margin: 0 auto; background: var(--err-bg); color: var(--err-tx); border: 1px solid var(--err-line); border-radius: 12px; padding: 11px 40px 11px 13px; font-size: 14px; z-index: 50; }
+.errbox button { position: absolute; right: 8px; top: 6px; font-size: 20px; color: var(--err-tx); width: 28px; height: 28px; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 80px); background: var(--btn); color: var(--on-btn); padding: 10px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; z-index: 40; white-space: nowrap; }
 .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: rot .8s linear infinite; vertical-align: -3px; margin-right: 6px; }
 @keyframes rot { to { transform: rotate(360deg); } }
