@@ -731,7 +731,7 @@ SHEETS.amount = (sh) => {
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
       <div class="field"><label>Menge${sh.fromLast ? ' <span style="font-weight:500">· wie beim letzten Mal</span>' : ''}</label>
-        <div class="gram-row"><input class="input" id="grams" inputmode="decimal" placeholder="0" value="${esc(sh.grams)}"><span>g</span></div>
+        <div class="gram-row"><input class="input" id="grams" inputmode="decimal" value="${esc(sh.grams)}"><span>g</span></div>
       </div>
       <div class="preview" id="preview">${amountPreview(sh)}</div>
       <div id="sugar-line" style="margin:-4px 0 14px">${amountSugar(sh)}</div>
