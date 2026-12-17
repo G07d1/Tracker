@@ -16,9 +16,9 @@ const SLOTS = [
   { id: 'dinner', label: 'Abendessen' },
 ];
 const SUGAR = {
-  f: { label: 'Freier Zucker', short: 'frei' },
-  n: { label: 'Nicht-frei', short: 'nicht-frei' },
-  g: { label: 'Grauzone', short: 'Grauzone' },
+  f: { label: 'Freie Zucker', short: 'freie Zucker' },
+  n: { label: 'Keine freien Zucker', short: 'keine freien Zucker' },
+  g: { label: 'Grauzone', short: 'Zucker Grauzone' },
 };
 
 /* ---------- Hilfsfunktionen ---------- */
@@ -67,7 +67,7 @@ function suggestSugarClass(name) {
 function sugarBadge(cls, grams) {
   if (!(grams > 0.05)) return '';
   const c = SUGAR[cls] ? cls : 'g';
-  return `<span class="badge ${c}">${SUGAR[c].short} · ${n1(grams)} g Zucker</span>`;
+  return `<span class="badge ${c}">${SUGAR[c].short} · ${n1(grams)} g</span>`;
 }
 
 // Nährwerte für eine Menge aus Werten je 100 g

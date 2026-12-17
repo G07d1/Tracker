@@ -1,0 +1,21 @@
+# Tracker
+
+Persönliche Tracker-Apps von Markus (Web-Apps fürs iPhone, GitHub Pages + Supabase).
+
+## Brain
+Vor jeder Arbeit das Brain lesen: Repo `G07d1/Brain` (ggf. per add_repo einbinden).
+1. `profil.md` und `regeln.md`
+2. `projekte/ernaehrung.md` (bei Gym-Themen zusätzlich `projekte/fitness.md`)
+3. Bei neuen oder geänderten Tools: `tool-bauplan.md`
+
+Die Regeln dort gelten hier: erst besprechen, dann umsetzen; kleine Schritte statt Neubau; knapp antworten;
+alles muss am iPhone funktionieren; WHO-Zuckerklassifikation (freie Zucker / keine freien Zucker / Grauzone).
+Änderungen am Brain nur vorschlagen, committen erst nach Markus' Go.
+
+## Aufbau
+- `ernaehrung/` – Ernährungstracker (Vanilla JS, ohne Build): `index.html`, `app.js`, `style.css`,
+  `vendor/html5-qrcode.min.js` (Barcode-Scanner, lokal)
+- Supabase: gemeinsames Projekt, Tabellen mit Prefix `et_`; Zugriff nur über die Funktion `et_api(name, pin, action, data)`
+- Lebensmittel und Rezepte sind gemeinsam (Markus + Kerstin), Tagebuch/Wasser/Ziele pro Person
+- Open Food Facts: Barcode über `world.openfoodfacts.org/api/v2/product/…`, Suche über `search.openfoodfacts.org`
+- Nach Änderungen an `app.js`/`style.css` die `?v=` Nummer in `index.html` erhöhen (Cache am iPhone)
