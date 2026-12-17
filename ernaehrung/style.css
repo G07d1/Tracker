@@ -106,9 +106,9 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .water { display: flex; align-items: center; justify-content: space-between; }
 .water .t { font-weight: 650; }
 .water .t span { display: block; font-size: 13px; color: var(--muted); font-weight: 500; }
-.stepper { display: flex; align-items: center; gap: 10px; }
-.stepper button { width: 44px; height: 40px; border-radius: 12px; background: var(--soft); font-weight: 650; font-size: 14px; }
-.stepper b { min-width: 72px; text-align: center; font-size: 17px; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.stepper button { min-width: 82px; padding: 7px 10px; border-radius: 12px; background: var(--soft); font-weight: 650; font-size: 14px; line-height: 1.2; }
+.stepper button small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
 
 /* Mahlzeiten */
 .slot-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
@@ -222,5 +222,6 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .errbox { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; max-width: 536px; margin: 0 auto; background: var(--err-bg); color: var(--err-tx); border: 1px solid var(--err-line); border-radius: 12px; padding: 11px 40px 11px 13px; font-size: 14px; z-index: 50; }
 .errbox button { position: absolute; right: 8px; top: 6px; font-size: 20px; color: var(--err-tx); width: 28px; height: 28px; }
 #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 80px); background: var(--btn); color: var(--on-btn); padding: 10px 16px; border-radius: 20px; font-size: 14px; font-weight: 600; z-index: 40; white-space: nowrap; }
+#toast button { color: inherit; font-weight: 750; text-decoration: underline; padding: 6px 2px; margin: -6px 0; }
 .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: rot .8s linear infinite; vertical-align: -3px; margin-right: 6px; }
 @keyframes rot { to { transform: rotate(360deg); } }

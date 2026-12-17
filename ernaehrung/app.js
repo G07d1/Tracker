@@ -111,6 +111,7 @@ const S = {
   goals: { protein: 130, carbs: 250, fat: 70 },
   entries: [],
   water: {},
+  waterSizes: { glass: 250, bottle: 500 },
   recent: [],
   recipes: [],
   loading: false,
@@ -153,12 +154,15 @@ function renderError() {
 }
 
 let toastTimer;
-function toast(msg) {
+let toastUndo = null;
+// Kurze Meldung unten; optional mit "Rückgängig"-Knopf (undo = Funktion)
+function toast(msg, undo = null, ms = 1800) {
   const t = $('#toast');
-  t.textContent = msg;
+  toastUndo = undo;
+  t.innerHTML = esc(msg) + (undo ? ' · <button data-a="toast-undo">Rückgängig</button>' : '');
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
+  toastTimer = setTimeout(() => { t.hidden = true; toastUndo = null; }, ms);
 }
 
 // Fehler sichtbar machen statt verschlucken
@@ -177,8 +181,21 @@ async function loadAll() {
   S.goals = d.goals || S.goals;
   S.entries = d.entries || [];
   S.water = d.water || {};
+  S.waterSizes = d.waterSizes || S.waterSizes;
   S.recent = d.recent || [];
   S.recipes = d.recipes || [];
+}
+
+// Wasser sofort anzeigen, kurz gesammelt speichern (schnelles Mehrfachtippen überschreibt sich so nicht)
+const waterTimers = {};
+function changeWater(day, delta) {
+  S.water[day] = Math.max(0, (Number(S.water[day]) || 0) + delta);
+  render();
+  clearTimeout(waterTimers[day]);
+  waterTimers[day] = setTimeout(async () => {
+    const ok = await guarded(() => api('water_set', { day, ml: S.water[day] }));
+    if (!ok) { await guarded(loadAll); render(); } // Stand vom Server holen
+  }, 600);
 }
 
 /* ---------- Icons ---------- */
@@ -263,11 +280,10 @@ function trackerView() {
       </div>
     </div>
     <div class="card water">
-      <div class="t">Wasser<span>${n1(ml / 1000)} l</span></div>
+      <div class="t">Wasser<span>${n1(ml / 1000)} l getrunken</span></div>
       <div class="stepper">
-        <button data-a="water" data-v="-250">−250</button>
-        <b>${n0(ml)} ml</b>
-        <button data-a="water" data-v="250">+250</button>
+        <button data-a="water" data-v="${S.waterSizes.glass}">+ Glas<small>${n0(S.waterSizes.glass)} ml</small></button>
+        <button data-a="water" data-v="${S.waterSizes.bottle}">+ Flasche<small>${n0(S.waterSizes.bottle)} ml</small></button>
       </div>
     </div>
     ${slots}`;
@@ -418,7 +434,12 @@ SHEETS.goals = (sh) => ({
       <div class="field"><label>Fett (g)</label><input class="input" inputmode="decimal" data-f="fat" value="${esc(sh.form.fat)}"></div>
     </div>
     <div class="sumline">= <span id="goal-kcal">${n0(goalFormKcal(sh.form))}</span> kcal pro Tag <span>(automatisch)</span></div>
-    <button class="btn" data-a="goals-save">Ziele speichern</button>
+    <div class="sec" style="margin-top:22px">Wasser</div>
+    <div class="grid2">
+      <div class="field"><label>Glas (ml)</label><input class="input" inputmode="numeric" data-f="glass" value="${esc(sh.form.glass)}"></div>
+      <div class="field"><label>Flasche (ml)</label><input class="input" inputmode="numeric" data-f="bottle" value="${esc(sh.form.bottle)}"></div>
+    </div>
+    <button class="btn" data-a="goals-save">Speichern</button>
     <div class="sec" style="margin-top:26px">Design</div>
     <div class="seg" id="theme-seg">${themeButtons()}</div>
     <div class="sec" style="margin-top:26px">Konto</div>
@@ -975,13 +996,17 @@ document.addEventListener('click', async (ev) => {
 
     case 'water': {
       const day = dayKey(S.dayOffset);
-      const before = Number(S.water[day]) || 0;
-      const ml = Math.max(0, before + Number(el.dataset.v));
-      if (ml === before) break;
-      S.water[day] = ml;
-      render();
-      const ok = await guarded(() => api('water_set', { day, ml }));
-      if (!ok) { S.water[day] = before; render(); }
+      const add = Number(el.dataset.v) || 0;
+      if (!(add > 0)) break;
+      changeWater(day, add);
+      toast(`+${n0(add)} ml`, () => changeWater(day, -add), 4000);
+      break;
+    }
+    case 'toast-undo': {
+      const fn = toastUndo;
+      toastUndo = null;
+      $('#toast').hidden = true;
+      if (fn) fn();
       break;
     }
 
@@ -1004,7 +1029,10 @@ document.addEventListener('click', async (ev) => {
       break;
 
     case 'goals':
-      openSheet({ type: 'goals', form: { protein: String(S.goals.protein), carbs: String(S.goals.carbs), fat: String(S.goals.fat) } });
+      openSheet({ type: 'goals', form: {
+        protein: String(S.goals.protein), carbs: String(S.goals.carbs), fat: String(S.goals.fat),
+        glass: String(S.waterSizes.glass), bottle: String(S.waterSizes.bottle),
+      } });
       break;
     case 'theme':
       setTheme(el.dataset.v);
@@ -1012,12 +1040,20 @@ document.addEventListener('click', async (ev) => {
       break;
     case 'goals-save': {
       const g = { protein: numOr0(sh.form.protein), carbs: numOr0(sh.form.carbs), fat: numOr0(sh.form.fat) };
+      const w = { glass: Math.round(numOr0(sh.form.glass)), bottle: Math.round(numOr0(sh.form.bottle)) };
+      if (!(w.glass >= 10 && w.glass <= 3000 && w.bottle >= 10 && w.bottle <= 3000)) {
+        showError('Glas und Flasche bitte in ml eintragen (10 bis 3000).');
+        break;
+      }
       const saved = await guarded(() => api('goals_save', g));
       if (!saved) break;
       S.goals = saved;
+      const ws = await guarded(() => api('water_sizes_save', w));
+      if (!ws) break;
+      S.waterSizes = ws;
       closeAllSheets();
       render();
-      toast('Ziele gespeichert');
+      toast('Gespeichert');
       break;
     }
     case 'pin-change': {
