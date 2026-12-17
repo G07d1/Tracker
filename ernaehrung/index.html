@@ -13,16 +13,29 @@
 <script>
   // Design sofort setzen, damit nichts kurz hell aufblitzt
   try { var t = localStorage.getItem('et_theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+  // Schrift sofort setzen; Outfit/Jakarta werden nur bei Auswahl geladen
+  window.etApplyFont = function (f) {
+    var g = { outfit: 'Outfit:wght@400..800', jakarta: 'Plus+Jakarta+Sans:wght@400..800' }[f];
+    if (g && !document.getElementById('font-' + f)) {
+      var l = document.createElement('link');
+      l.id = 'font-' + f; l.rel = 'stylesheet';
+      l.href = 'https://fonts.googleapis.com/css2?family=' + g + '&display=swap';
+      document.head.appendChild(l);
+    }
+    if (f && f !== 'std') document.documentElement.setAttribute('data-font', f);
+    else document.documentElement.removeAttribute('data-font');
+  };
+  try { window.etApplyFont(localStorage.getItem('et_font')); } catch (e) {}
 </script>
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <div id="app"></div>
 <div id="sheet-root"></div>
 <div id="toast" hidden></div>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

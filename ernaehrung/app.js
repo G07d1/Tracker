@@ -425,6 +425,26 @@ function themeButtons() {
   return THEMES.map(([v, l]) => `<button class="t ${cur === v ? 'on' : ''}" data-a="theme" data-v="${v}">${l}</button>`).join('');
 }
 
+/* ----- Schrift (Standard / Rounded / Outfit / Jakarta), pro Gerät gespeichert ----- */
+const FONT_KEY = 'et_font';
+const FONTS = [
+  ['std', 'Standard', '-apple-system, BlinkMacSystemFont, sans-serif'],
+  ['rounded', 'Rounded', 'ui-rounded, "SF Pro Rounded", -apple-system, sans-serif'],
+  ['outfit', 'Outfit', '"Outfit", -apple-system, sans-serif'],
+  ['jakarta', 'Jakarta', '"Plus Jakarta Sans", -apple-system, sans-serif'],
+];
+function getFont() {
+  try { const f = localStorage.getItem(FONT_KEY); return FONTS.some(x => x[0] === f) ? f : 'std'; } catch (e) { return 'std'; }
+}
+function setFont(f) {
+  try { if (f === 'std') localStorage.removeItem(FONT_KEY); else localStorage.setItem(FONT_KEY, f); } catch (e) { /* egal */ }
+  window.etApplyFont(f); // steht im Kopf von index.html
+}
+function fontButtons() {
+  const cur = getFont();
+  return FONTS.map(([v, l, fam]) => `<button class="t ${cur === v ? 'on' : ''}" data-a="font" data-v="${v}" style='font-family:${fam}'>${l}</button>`).join('');
+}
+
 /* ----- Einstellungen: Ziele, Design, Konto ----- */
 SHEETS.goals = (sh) => ({
   title: 'Einstellungen',
@@ -444,6 +464,7 @@ SHEETS.goals = (sh) => ({
     <button class="btn" data-a="goals-save">Speichern</button>
     <div class="sec" style="margin-top:26px">Design</div>
     <div class="seg" id="theme-seg">${themeButtons()}</div>
+    <div class="seg four" id="font-seg" style="margin-top:8px">${fontButtons()}</div>
     <div class="sec" style="margin-top:26px">Konto</div>
     <div class="hint" style="padding-top:0">Angemeldet als <b>${esc(S.login.name)}</b></div>
     <button class="btn light" data-a="pin-change">PIN ändern</button>
@@ -1043,6 +1064,10 @@ document.addEventListener('click', async (ev) => {
     case 'theme':
       setTheme(el.dataset.v);
       $('#theme-seg').innerHTML = themeButtons();
+      break;
+    case 'font':
+      setFont(el.dataset.v);
+      $('#font-seg').innerHTML = fontButtons();
       break;
     case 'goals-save': {
       const g = { protein: numOr0(sh.form.protein), carbs: numOr0(sh.form.carbs), fat: numOr0(sh.form.fat) };
