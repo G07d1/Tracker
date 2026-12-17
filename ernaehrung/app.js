@@ -218,7 +218,7 @@ function render() {
   app.innerHTML = `
     <div class="wrap">
       <div class="top">
-        <h1>${S.tab === 'tracker' ? 'Ernährung' : 'Rezepte'}</h1>
+        <h1>${S.tab === 'tracker' ? 'Yazi-No' : 'Rezepte'}</h1>
         ${S.tab === 'tracker' ? `<button class="icon-btn" data-a="goals" aria-label="Einstellungen">${ICON.gear}</button>` : `<button class="icon-btn" data-a="recipe-new" aria-label="Neues Rezept" style="font-size:24px;font-weight:500">+</button>`}
       </div>
       ${S.loading ? '<div class="hint"><span class="spin"></span>Lade …</div>' : body}
@@ -314,7 +314,7 @@ function recipesView() {
 function renderLogin() {
   $('#app').innerHTML = `
     <div class="login">
-      <h1>Ernährung</h1>
+      <h1>Yazi-No</h1>
       <p>Melde dich mit deinem Namen und deiner PIN an. Beim ersten Mal legst du hier deine PIN fest (4–8 Ziffern).</p>
       <form id="login-form">
         <div class="field"><label for="ln">Name</label><input class="input" id="ln" autocomplete="username" autocapitalize="words" required></div>
