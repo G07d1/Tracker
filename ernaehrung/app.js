@@ -79,16 +79,17 @@ function scale(per100, grams) {
     carbs: r1(per100.carbs * f),
     fat: r1(per100.fat * f),
     sugar: r1(per100.sugar * f),
+    fiber: r1((Number(per100.fiber) || 0) * f),
   };
 }
 
 function recipeTotals(rec) {
-  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, raw: 0 };
+  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, fiber: 0, raw: 0 };
   let cls = 'n';
   for (const i of rec.ingredients || []) {
     const g = Number(i.grams) || 0;
     const s = scale(i, g);
-    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar']) t[k] += s[k];
+    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber']) t[k] += s[k];
     t.raw += g;
     if (s.sugar > 0.05) {
       if (i.sugarClass === 'f') cls = 'f';
@@ -97,7 +98,7 @@ function recipeTotals(rec) {
   }
   const cw = Number(rec.cookedWeight) || 0;
   const per100 = {};
-  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar']) per100[k] = cw > 0 ? (t[k] / cw) * 100 : 0;
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber']) per100[k] = cw > 0 ? (t[k] / cw) * 100 : 0;
   return { totals: t, per100, sugarClass: cls };
 }
 
@@ -234,7 +235,7 @@ function dayEntries(day) { return S.entries.filter((e) => e.day === day); }
 function trackerView() {
   const day = dayKey(S.dayOffset);
   const list = dayEntries(day);
-  const sum = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+  const sum = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
   for (const e of list) for (const k in sum) sum[k] += Number(e[k]) || 0;
   const goal = kcalGoal(S.goals);
   const left = goal - sum.kcal;
@@ -280,6 +281,7 @@ function trackerView() {
         ${macro('carbs', 'Kohlenhydrate', 'var(--carbs)')}
         ${macro('fat', 'Fett', 'var(--fat)')}
       </div>
+      <div class="fiber">Ballaststoffe <b>${n1(sum.fiber)} g</b></div>
     </div>
     <div class="card water">
       <div class="t">Wasser<span>${n1(ml / 1000)} l getrunken</span></div>
@@ -577,7 +579,7 @@ function fromDb(f) {
   return {
     id: f.id, name: f.name, brand: f.brand || '', barcode: f.barcode || '',
     kcal: Number(f.kcal) || 0, protein: Number(f.protein) || 0, carbs: Number(f.carbs) || 0,
-    fat: Number(f.fat) || 0, sugar: Number(f.sugar) || 0, sugarClass: f.sugar_class || 'g', source: f.source,
+    fat: Number(f.fat) || 0, sugar: Number(f.sugar) || 0, fiber: Number(f.fiber) || 0, sugarClass: f.sugar_class || 'g', source: f.source,
   };
 }
 
@@ -601,7 +603,7 @@ function fromOff(p, code) {
   return {
     id: null, name: name || 'Unbekanntes Produkt', brand, barcode: String(code || p.code || ''),
     kcal: r1(vals.kcal ?? 0), protein: r1(vals.protein ?? 0), carbs: r1(vals.carbs ?? 0),
-    fat: r1(vals.fat ?? 0), sugar: r1(vals.sugar ?? 0),
+    fat: r1(vals.fat ?? 0), sugar: r1(vals.sugar ?? 0), fiber: r1(val('fiber') ?? 0),
     sugarClass: suggestSugarClass(`${name} ${p.categories || ''}`), source: 'off', missing,
   };
 }
@@ -741,7 +743,7 @@ SHEETS.amount = (sh) => {
   const rest = isRecipe ? Math.max(0, it.rest) : null;
   const missing = it.missing || [];
   const names = { kcal: 'Kalorien', protein: 'Protein', carbs: 'Kohlenhydrate', fat: 'Fett', sugar: 'Zucker' };
-  const per100 = `${n0(it.kcal)} kcal · P ${n1(it.protein)} · KH ${n1(it.carbs)} · F ${n1(it.fat)} · Zucker ${n1(it.sugar)} g`;
+  const per100 = `${n0(it.kcal)} kcal · P ${n1(it.protein)} · KH ${n1(it.carbs)} · F ${n1(it.fat)} · Zucker ${n1(it.sugar)} g · Ballaststoffe ${n1(it.fiber || 0)} g`;
   return {
     title: 'Menge',
     html: `
@@ -837,7 +839,7 @@ async function ensureSaved(it) {
   if (!it.id && it.source !== 'off' && !it.dirty && !it.barcode) return it; // z. B. aus "zuletzt verwendet" ohne DB-Eintrag
   const saved = await guarded(() => api('food_save', {
     id: it.id || null, name: it.name, brand: it.brand, barcode: it.barcode || null,
-    kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, sugar: it.sugar,
+    kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, sugar: it.sugar, fiber: it.fiber || 0,
     sugarClass: it.sugarClass, source: it.source === 'off' ? 'off' : 'eigen',
   }));
   if (!saved) return null;
@@ -848,7 +850,7 @@ async function ensureSaved(it) {
 
 function rememberRecent(it, foodId) {
   if (it.recipeId) return;
-  const rec = { name: it.name, foodId, kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, sugar: it.sugar, sugarClass: it.sugarClass };
+  const rec = { name: it.name, foodId, kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, sugar: it.sugar, fiber: it.fiber || 0, sugarClass: it.sugarClass };
   S.recent = [rec, ...S.recent.filter((r) => r.name.toLowerCase() !== it.name.toLowerCase())].slice(0, 8);
 }
 
@@ -857,7 +859,7 @@ function rememberRecent(it, foodId) {
 function openManual(parent, base = {}, note = '') {
   const form = {
     name: base.name || '', brand: base.brand || '',
-    kcal: strNum(base.kcal), protein: strNum(base.protein), carbs: strNum(base.carbs), fat: strNum(base.fat), sugar: strNum(base.sugar),
+    kcal: strNum(base.kcal), protein: strNum(base.protein), carbs: strNum(base.carbs), fat: strNum(base.fat), sugar: strNum(base.sugar), fiber: strNum(base.fiber),
     sugarClass: base.sugarClass || suggestSugarClass(base.name || ''),
   };
   openSheet({ type: 'manual', parent, form, base, note, saveDb: true, sugarTouched: !!base.sugarClass });
@@ -876,7 +878,7 @@ SHEETS.manual = (sh) => {
       ${sh.base.barcode ? `<div class="hint" style="padding-top:0">Barcode ${esc(sh.base.barcode)}</div>` : ''}
       <div class="sec">Nährwerte je 100 g</div>
       <div class="grid2">${num('kcal', 'Kalorien (kcal)')}${num('protein', 'Protein (g)')}${num('carbs', 'Kohlenhydrate (g)')}${num('fat', 'Fett (g)')}</div>
-      ${num('sugar', 'davon Zucker (g)')}
+      <div class="grid2">${num('sugar', 'davon Zucker (g)')}${num('fiber', 'Ballaststoffe (g)')}</div>
       <div class="field"><label>Zucker-Einordnung (WHO)</label>
         <div class="seg" id="seg">${segButtons(f.sugarClass)}</div>
       </div>
@@ -903,9 +905,9 @@ async function manualOk(sh) {
   const f = sh.form;
   if (!f.name.trim()) { showError('Bitte einen Namen eintragen.'); return; }
   const vals = {};
-  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar']) {
-    const v = parseNum(f[k]);
-    if (f[k].trim() !== '' && (!Number.isFinite(v) || v < 0)) { showError('Bitte nur Zahlen bei den Nährwerten.'); return; }
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber']) {
+    const v = parseNum(f[k] || '');
+    if ((f[k] || '').trim() !== '' && (!Number.isFinite(v) || v < 0)) { showError('Bitte nur Zahlen bei den Nährwerten.'); return; }
     vals[k] = Number.isFinite(v) ? v : 0;
   }
   const item = {
@@ -996,7 +998,7 @@ async function recipeSave(sh) {
   if (!(cw > 0)) { showError('Bitte das Gewicht nach dem Kochen eintragen.'); return; }
   if (!d.ingredients.length) { showError('Bitte mindestens eine Zutat hinzufügen.'); return; }
   const ingredients = d.ingredients.map((i) => ({
-    name: i.name, grams: numOr0(i.grams), kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, sugar: i.sugar, sugarClass: i.sugarClass,
+    name: i.name, grams: numOr0(i.grams), kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, sugar: i.sugar, fiber: i.fiber || 0, sugarClass: i.sugarClass,
   }));
   const saved = await guarded(() => api('recipe_save', { id: d.id, name: d.name.trim(), ingredients, cookedWeight: cw, reset: !!d.reset }));
   if (!saved) return;

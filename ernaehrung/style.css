@@ -106,6 +106,8 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .macro .val span { color: var(--muted); font-weight: 500; }
 .mbar { height: 6px; background: var(--soft); border-radius: 6px; overflow: hidden; }
 .mbar > i { display: block; height: 100%; border-radius: 6px; }
+.fiber { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.fiber b { color: var(--ink); font-weight: 650; }
 
 /* Wasser */
 .water { display: flex; align-items: center; justify-content: space-between; }

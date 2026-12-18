@@ -10,7 +10,10 @@
 @res = jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
     "p_name": "Markus",
     "p_pin": "{@pin}",
-    "p_action": "health_export"
+    "p_action": "health_export",
+    "p_data": {
+        "v": "2"
+    }
 }, {
     "apikey": "{@key}",
     "Authorization": "Bearer {@key}"
@@ -29,6 +32,7 @@ if !@neu {
 @fett = getValue(@res, "fett")
 @zucker = getValue(@res, "zucker")
 @wasser = getValue(@res, "wasser")
+@ballast = getValue(@res, "ballaststoffe")
 
 action 'health.quantity.log' yaziHealth(text type: 'WFQuantitySampleType', #timeDuration amount: 'WFQuantitySampleQuantity', text date: 'WFQuantitySampleDate')
 
@@ -38,6 +42,7 @@ yaziHealth("Carbohydrates", qty(@kh, "g"), "{@datum}")
 yaziHealth("Total Fat", qty(@fett, "g"), "{@datum}")
 yaziHealth("Dietary Sugar", qty(@zucker, "g"), "{@datum}")
 yaziHealth("Water", qty(@wasser, "mL"), "{@datum}")
+yaziHealth("Dietary Fiber", qty(@ballast, "g"), "{@datum}")
 
 // erst jetzt in Yazi-No als übertragen abhaken
 jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
@@ -51,7 +56,8 @@ jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST
         "kohlenhydrate": "{@kh}",
         "fett": "{@fett}",
         "zucker": "{@zucker}",
-        "wasser": "{@wasser}"
+        "wasser": "{@wasser}",
+        "ballaststoffe": "{@ballast}"
     }
 }, {
     "apikey": "{@key}",
