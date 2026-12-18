@@ -470,7 +470,8 @@ SHEETS.goals = (sh) => ({
     <div class="sec" style="margin-top:26px">Konto</div>
     <div class="hint" style="padding-top:0">Angemeldet als <b>${esc(S.login.name)}</b></div>
     <button class="btn light" data-a="pin-change">PIN ändern</button>
-    <button class="btn danger" data-a="logout">Abmelden</button>`,
+    <button class="btn danger" data-a="logout">Abmelden</button>
+    <div class="hint" style="margin-top:18px;font-size:12px">Nährwerte loser Lebensmittel (BLS): Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de" target="_blank" rel="noopener">CC BY 4.0</a>. Produktdaten: Open Food Facts (ODbL).</div>`,
   after: () => {
     document.querySelectorAll('[data-f]').forEach((inp) => inp.addEventListener('input', () => {
       sh.form[inp.dataset.f] = inp.value; // String-State, erst beim Speichern parsen
@@ -501,7 +502,7 @@ SHEETS.pick = (sh) => {
 };
 
 function foodRow(item, idx, src) {
-  const sub = [item.brand, `${n0(item.kcal)} kcal / 100 g`].filter(Boolean).join(' · ');
+  const sub = [item.brand || (item.source === 'bls' ? 'BLS' : ''), `${n0(item.kcal)} kcal / 100 g`].filter(Boolean).join(' · ');
   return `<button class="item" data-a="pick-item" data-src="${src}" data-i="${idx}">
     <div class="main"><div class="name">${esc(item.name)}</div><div class="sub">${esc(sub)}</div></div>
   </button>`;
@@ -749,7 +750,7 @@ SHEETS.amount = (sh) => {
     html: `
       <div class="picked">
         <div class="name">${esc(it.name)}</div>
-        <div class="sub">${esc([it.brand, 'je 100 g: ' + per100].filter(Boolean).join(' — '))}</div>
+        <div class="sub">${esc([it.brand || (it.source === 'bls' ? 'BLS' : ''), 'je 100 g: ' + per100].filter(Boolean).join(' — '))}</div>
         ${isRecipe ? `<div class="sub">Noch ${n0(rest)} g im Topf</div>` : ''}
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}

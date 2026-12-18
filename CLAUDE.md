@@ -17,5 +17,6 @@ alles muss am iPhone funktionieren; WHO-Zuckerklassifikation (freie Zucker / kei
   `vendor/html5-qrcode.min.js` (Barcode-Scanner, lokal), `health/` (Cherri-Kurzbefehl für Apple Health)
 - Supabase: gemeinsames Projekt, Tabellen mit Prefix `et_`; Zugriff nur über die Funktion `et_api(name, pin, action, data)`
 - Lebensmittel und Rezepte sind gemeinsam (Markus + Kerstin), Tagebuch/Wasser/Ziele pro Person
+- BLS 4.0 (Max Rubner-Institut, CC BY 4.0, Quellenangabe in den Einstellungen): 7.140 lose Lebensmittel in `et_foods` (source `bls`, `bls_code`); Grundlebensmittel mit BLS-Gegenstück sind `hidden`
 - Open Food Facts: Barcode über `world.openfoodfacts.org/api/v2/product/…`, Suche über `search.openfoodfacts.org`
 - Nach Änderungen an `app.js`/`style.css` die `?v=` Nummer in `index.html` erhöhen (Cache am iPhone)
