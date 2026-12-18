@@ -108,6 +108,11 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .mbar > i { display: block; height: 100%; border-radius: 6px; }
 .fiber { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .fiber b { color: var(--ink); font-weight: 650; }
+.limits { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; color: var(--muted); }
+.lim span { display: block; }
+.lim b { font-weight: 700; }
+.lim.ok b { color: var(--green); }
+.lim.bad b { color: var(--red); }
 
 /* Wasser */
 .water { display: flex; align-items: center; justify-content: space-between; }
