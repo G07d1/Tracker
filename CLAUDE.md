@@ -14,7 +14,7 @@ alles muss am iPhone funktionieren; WHO-Zuckerklassifikation (freie Zucker / kei
 
 ## Aufbau
 - `ernaehrung/` – Ernährungstracker (Vanilla JS, ohne Build): `index.html`, `app.js`, `style.css`,
-  `vendor/html5-qrcode.min.js` (Barcode-Scanner, lokal)
+  `vendor/html5-qrcode.min.js` (Barcode-Scanner, lokal), `health/` (Cherri-Kurzbefehl für Apple Health)
 - Supabase: gemeinsames Projekt, Tabellen mit Prefix `et_`; Zugriff nur über die Funktion `et_api(name, pin, action, data)`
 - Lebensmittel und Rezepte sind gemeinsam (Markus + Kerstin), Tagebuch/Wasser/Ziele pro Person
 - Open Food Facts: Barcode über `world.openfoodfacts.org/api/v2/product/…`, Suche über `search.openfoodfacts.org`
