@@ -247,7 +247,7 @@ function trackerView() {
       <div class="val">${n0(sum[key])} <span>/ ${n0(S.goals[key])} g</span></div>
       <div class="mbar"><i style="width:${pct(sum[key], S.goals[key])}%;background:${color}"></i></div>
     </div>`;
-  const ml = Number(S.water[day]) || 0;
+  const ml = (Number(S.water[day]) || 0) + list.filter((e) => e.is_water).reduce((a, e) => a + (Number(e.grams) || 0), 0);
 
   const slots = SLOTS.map((s) => {
     const es = list.filter((e) => e.slot === s.id);
@@ -259,7 +259,7 @@ function trackerView() {
           <div class="entry">
             <div class="main">
               <div class="name">${esc(e.name)}</div>
-              <div class="sub">${n0(e.grams)} g ${sugarBadge(e.sugar_class, Number(e.sugar))}</div>
+              <div class="sub">${n0(e.grams)} ${e.is_water ? 'ml' : 'g'} ${sugarBadge(e.sugar_class, Number(e.sugar))}</div>
             </div>
             <div class="kc">${n0(e.kcal)} kcal</div>
             <button class="del" data-a="entry-del" data-id="${e.id}" aria-label="Löschen">×</button>
@@ -580,7 +580,7 @@ function fromDb(f) {
   return {
     id: f.id, name: f.name, brand: f.brand || '', barcode: f.barcode || '',
     kcal: Number(f.kcal) || 0, protein: Number(f.protein) || 0, carbs: Number(f.carbs) || 0,
-    fat: Number(f.fat) || 0, sugar: Number(f.sugar) || 0, fiber: Number(f.fiber) || 0, sugarClass: f.sugar_class || 'g', source: f.source,
+    fat: Number(f.fat) || 0, sugar: Number(f.sugar) || 0, fiber: Number(f.fiber) || 0, sugarClass: f.sugar_class || 'g', source: f.source, isWater: !!f.is_water,
   };
 }
 
@@ -755,7 +755,7 @@ SHEETS.amount = (sh) => {
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
       <div class="field"><label>Menge${sh.fromLast ? ' <span style="font-weight:500">· wie beim letzten Mal</span>' : ''}</label>
-        <div class="gram-row"><input class="input" id="grams" inputmode="decimal" value="${esc(sh.grams)}"><span>g</span></div>
+        <div class="gram-row"><input class="input" id="grams" inputmode="decimal" value="${esc(sh.grams)}"><span>${it.isWater ? 'ml' : 'g'}</span></div>
       </div>
       <div class="preview" id="preview">${amountPreview(sh)}</div>
       <div id="sugar-line" style="margin:-4px 0 14px">${amountSugar(sh)}</div>
@@ -851,7 +851,7 @@ async function ensureSaved(it) {
 
 function rememberRecent(it, foodId) {
   if (it.recipeId) return;
-  const rec = { name: it.name, foodId, kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, sugar: it.sugar, fiber: it.fiber || 0, sugarClass: it.sugarClass };
+  const rec = { name: it.name, foodId, kcal: it.kcal, protein: it.protein, carbs: it.carbs, fat: it.fat, sugar: it.sugar, fiber: it.fiber || 0, sugarClass: it.sugarClass, isWater: !!it.isWater };
   S.recent = [rec, ...S.recent.filter((r) => r.name.toLowerCase() !== it.name.toLowerCase())].slice(0, 8);
 }
 
@@ -1143,7 +1143,7 @@ document.addEventListener('click', async (ev) => {
         item = { recipeId: r.id, name: r.name, brand: '', ...per100, sugarClass, rest: r.cookedWeight - r.consumedG };
       } else if (el.dataset.src === 'recent') {
         const r = S.recent[i];
-        item = { id: r.foodId || null, name: r.name, brand: '', kcal: Number(r.kcal), protein: Number(r.protein), carbs: Number(r.carbs), fat: Number(r.fat), sugar: Number(r.sugar), sugarClass: r.sugarClass, source: 'recent' };
+        item = { id: r.foodId || null, name: r.name, brand: '', kcal: Number(r.kcal), protein: Number(r.protein), carbs: Number(r.carbs), fat: Number(r.fat), sugar: Number(r.sugar), fiber: Number(r.fiber) || 0, sugarClass: r.sugarClass, isWater: !!r.isWater, source: 'recent' };
       } else if (el.dataset.src === 'local') {
         item = { ...sh.local[i] };
       } else {
