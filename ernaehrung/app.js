@@ -569,7 +569,8 @@ SHEETS.pick = (sh) => {
 };
 
 function foodRow(item, idx, src) {
-  const sub = [item.brand || (item.source === 'bls' ? 'BLS' : ''), `${n0(item.kcal)} kcal / 100 g`].filter(Boolean).join(' · ');
+  const noVals = (item.missing || []).includes('kcal');
+  const sub = [item.brand || (item.source === 'bls' ? 'BLS' : ''), noVals ? 'ohne Nährwerte – ergänzen' : `${n0(item.kcal)} kcal / 100 g`].filter(Boolean).join(' · ');
   return `<button class="item" data-a="pick-item" data-src="${src}" data-i="${idx}">
     <div class="main"><div class="name">${esc(item.name)}</div><div class="sub">${esc(sub)}</div></div>
   </button>`;
@@ -691,7 +692,9 @@ async function offSearch(sh) {
     const d = await res.json();
     sh.off = (d.hits || [])
       .map((p) => fromOff(p))
-      .filter((f) => f.name !== 'Unbekanntes Produkt' && !f.missing.includes('kcal'));
+      .filter((f) => f.name !== 'Unbekanntes Produkt')
+      // Produkte ohne Nährwerte trotzdem zeigen (zum Ergänzen), aber hinten
+      .sort((a, b) => Number(a.missing.includes('kcal')) - Number(b.missing.includes('kcal')));
     sh.offState = 'done';
   } catch (e) {
     sh.offState = 'error';
@@ -1344,6 +1347,12 @@ document.addEventListener('click', async (ev) => {
         item = { ...sh.local[i] };
       } else {
         item = { ...sh.off[i] };
+        if ((item.missing || []).includes('kcal')) {
+          // keine Nährwerte bei Open Food Facts: Formular mit Name/Marke/Barcode, Zahlen leer
+          openManual(sh, { name: item.name, brand: item.brand, barcode: item.barcode, sugarClass: item.sugarClass, source: 'off' },
+            'Bei Open Food Facts fehlen die Nährwerte. Trag sie von der Packung ein, dann ist es ab sofort für euch beide gespeichert.');
+          break;
+        }
       }
       openAmount(sh, item);
       break;
