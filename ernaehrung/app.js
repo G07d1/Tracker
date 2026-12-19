@@ -270,7 +270,7 @@ function trackerView() {
       <div class="card">
         <div class="slot-head"><h2>${s.label}</h2>${es.length ? `<span>${n0(kc)} kcal</span>` : ''}</div>
         ${es.map((e) => `
-          <div class="entry">
+          <div class="entry" data-a="entry-edit" data-id="${e.id}">
             <div class="main">
               <div class="name">${esc(e.name)}</div>
               <div class="sub">${n0(e.grams)} ${e.is_water ? 'ml' : 'g'} ${sugarBadge(e.sugar_class, Number(e.sugar))}</div>
@@ -758,6 +758,74 @@ function openAmount(parent, item) {
   openSheet({ type: 'amount', parent, item, grams, fromLast: !!grams });
 }
 
+/* ----- Eintrag bearbeiten (Menge, Mahlzeit, löschen) ----- */
+async function deleteEntry(id) {
+  const e = S.entries.find((x) => x.id === id);
+  if (!e || !confirm(`„${e.name}“ löschen?`)) return false;
+  const ok = await guarded(() => api('entry_delete', { id: e.id }));
+  if (!ok) return false;
+  S.entries = S.entries.filter((x) => x.id !== e.id);
+  if (e.recipe_id) {
+    const r = S.recipes.find((x) => x.id === e.recipe_id);
+    if (r) r.consumedG = Math.max(0, (Number(r.consumedG) || 0) - Number(e.grams));
+  }
+  render();
+  return true;
+}
+
+function openEntryEdit(e) {
+  const g = Number(e.grams) || 0;
+  const per = (k) => (g > 0 ? ((Number(e[k]) || 0) * 100) / g : 0);
+  // je 100 g aus dem Eintrag zurückrechnen, damit die Vorschau mitläuft
+  const item = { kcal: per('kcal'), protein: per('protein'), carbs: per('carbs'), fat: per('fat'), sugar: per('sugar'), sugarClass: e.sugar_class };
+  openSheet({ type: 'entryEdit', entry: e, item, grams: String(r1(g)).replace('.', ','), slot: e.slot });
+}
+
+SHEETS.entryEdit = (sh) => {
+  const e = sh.entry;
+  const short = { breakfast: 'Frühstück', snack1: 'Snack', lunch: 'Mittag', snack2: 'Snack', dinner: 'Abend' };
+  return {
+    title: 'Eintrag bearbeiten',
+    html: `
+      <div class="picked"><div class="name">${esc(e.name)}</div></div>
+      <div class="field"><label>Menge</label>
+        <div class="gram-row"><input class="input" id="ee-grams" inputmode="decimal" value="${esc(sh.grams)}"><span>${e.is_water ? 'ml' : 'g'}</span></div>
+      </div>
+      <div class="preview" id="preview">${amountPreview(sh)}</div>
+      <div class="field"><label>Mahlzeit</label>
+        <div class="seg five">${SLOTS.map((s) => `<button class="${sh.slot === s.id ? 'on' : ''}" data-a="ee-slot" data-v="${s.id}">${short[s.id]}</button>`).join('')}</div>
+      </div>
+      <button class="btn" id="ee-save" data-a="ee-save" ${numOr0(sh.grams) > 0 ? '' : 'disabled'}>Speichern</button>
+      <button class="btn danger" data-a="ee-del">Löschen</button>`,
+    after: () => {
+      const g = $('#ee-grams');
+      g.addEventListener('input', () => {
+        sh.grams = g.value;
+        $('#preview').innerHTML = amountPreview(sh);
+        $('#ee-save').disabled = !(numOr0(sh.grams) > 0);
+      });
+    },
+  };
+};
+
+async function entryEditSave(sh) {
+  const grams = r1(numOr0(sh.grams));
+  if (!(grams > 0)) return;
+  const old = sh.entry;
+  const btn = $('#ee-save');
+  if (btn) btn.disabled = true;
+  const upd = await guarded(() => api('entry_update', { id: old.id, grams, slot: sh.slot }));
+  if (!upd) { if (btn) btn.disabled = false; return; }
+  S.entries = S.entries.map((x) => (x.id === old.id ? upd : x));
+  if (old.recipe_id) {
+    const r = S.recipes.find((x) => x.id === old.recipe_id);
+    if (r) r.consumedG = Math.max(0, (Number(r.consumedG) || 0) + grams - Number(old.grams));
+  }
+  closeAllSheets();
+  render();
+  toast(`${old.name} geändert`);
+}
+
 SHEETS.amount = (sh) => {
   const it = sh.item;
   const isRecipe = !!it.recipeId;
@@ -1074,19 +1142,15 @@ document.addEventListener('click', async (ev) => {
       break;
     }
 
-    case 'entry-del': {
+    case 'entry-del': await deleteEntry(el.dataset.id); break;
+    case 'entry-edit': {
       const e = S.entries.find((x) => x.id === el.dataset.id);
-      if (!e || !confirm(`„${e.name}“ löschen?`)) break;
-      const ok = await guarded(() => api('entry_delete', { id: e.id }));
-      if (!ok) break;
-      S.entries = S.entries.filter((x) => x.id !== e.id);
-      if (e.recipe_id) {
-        const r = S.recipes.find((x) => x.id === e.recipe_id);
-        if (r) r.consumedG = Math.max(0, (Number(r.consumedG) || 0) - Number(e.grams));
-      }
-      render();
+      if (e) openEntryEdit(e);
       break;
     }
+    case 'ee-slot': sh.slot = el.dataset.v; renderSheet(); break;
+    case 'ee-save': await entryEditSave(sh); break;
+    case 'ee-del': if (await deleteEntry(sh.entry.id)) closeAllSheets(); break;
 
     case 'add':
       openSheet({ type: 'pick', mode: 'entry', slot: el.dataset.slot, day: dayKey(S.dayOffset), q: '', local: [], off: [], offState: 'idle' });

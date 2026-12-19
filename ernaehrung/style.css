@@ -209,6 +209,10 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .seg.four { grid-template-columns: repeat(4, 1fr); }
+.seg.five { grid-template-columns: repeat(5, 1fr); }
+.seg.five button { font-size: 12.5px; padding: 10px 2px; }
+.seg.five button.on { border-color: var(--ink); background: var(--seg-on); }
+.entry[data-a] { cursor: pointer; }
 .seg button { padding: 10px 4px; border-radius: 10px; background: var(--card); border: 1.5px solid var(--line); font-size: 13.5px; font-weight: 650; }
 .seg button.on.f { border-color: var(--f-tx); color: var(--f-tx); background: var(--f-bg); }
 .seg button.on.n { border-color: var(--n-tx); color: var(--n-tx); background: var(--n-bg); }
