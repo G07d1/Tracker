@@ -312,23 +312,70 @@ function trackerView() {
     ${slots}`;
 }
 
+// Rezept-Kategorien: Hauptkategorie -> Unterkategorien (id "haupt-unter")
+const REC_CATS = [
+  ['kochen', 'Kochen', [['warm', 'warm'], ['kalt', 'kalt']]],
+  ['backen', 'Backen', [['kuchen', 'Kuchen'], ['plaetzchen', 'Plätzchen']]],
+];
+const REC_FILTER_KEY = 'et_rec_filter';
+function catLabel(id) {
+  const [m, u] = String(id || '').split('-');
+  const main = REC_CATS.find((c) => c[0] === m);
+  const sub = main && main[2].find((x) => x[0] === u);
+  return main && sub ? `${main[1]} · ${sub[1]}` : '';
+}
+function getRecFilter() {
+  try { const f = JSON.parse(localStorage.getItem(REC_FILTER_KEY) || '{}'); return { main: f.main || '', sub: f.sub || '' }; } catch (e) { return { main: '', sub: '' }; }
+}
+function setRecFilter(f) {
+  try { localStorage.setItem(REC_FILTER_KEY, JSON.stringify(f)); } catch (e) { /* egal */ }
+}
+
 function recipesView() {
   if (!S.recipes.length) {
     return `<div class="empty">Noch keine Rezepte.<br><br><button class="btn" data-a="recipe-new" style="max-width:260px;margin:0 auto">Rezept anlegen</button></div>`;
   }
-  return S.recipes.map((r) => {
+  const f = getRecFilter();
+  const main = REC_CATS.find((c) => c[0] === f.main);
+  const chip = (a, v, label, on) => `<button class="${on ? 'on' : ''}" data-a="${a}" data-v="${v}">${label}</button>`;
+  return `
+    <input class="input rec-q" id="rec-q" type="search" placeholder="Rezept suchen …" value="${esc(S.recQ || '')}" autocomplete="off">
+    <div class="chips">${chip('rec-main', '', 'Alle', !main)}${REC_CATS.map((c) => chip('rec-main', c[0], c[1], main && main[0] === c[0])).join('')}</div>
+    ${main ? `<div class="chips sub">${chip('rec-sub', '', 'Alle', !f.sub)}${main[2].map((x) => chip('rec-sub', x[0], x[1], f.sub === x[0])).join('')}</div>` : ''}
+    <div id="rec-list">${recipeList()}</div>`;
+}
+
+function recipeList() {
+  const f = getRecFilter();
+  const q = (S.recQ || '').trim().toLowerCase();
+  const list = S.recipes.filter((r) => {
+    const [m, u] = String(r.category || '').split('-');
+    if (f.main && m !== f.main) return false;
+    if (f.main && f.sub && u !== f.sub) return false;
+    return !q || r.name.toLowerCase().includes(q);
+  });
+  if (!list.length) return '<div class="hint" style="text-align:center;padding:24px 0">Keine Rezepte gefunden.</div>';
+  return list.map((r) => {
     const { per100 } = recipeTotals(r);
     const cw = Number(r.cookedWeight) || 0;
     const rest = Math.max(0, cw - (Number(r.consumedG) || 0));
+    const cat = catLabel(r.category);
     return `
       <button class="card recipe" data-a="recipe-open" data-id="${r.id}">
         <div class="rn">${esc(r.name)}</div>
-        <div class="rk">${n0(per100.kcal)} kcal · ${n1(per100.protein)} g Eiweiß pro 100 g</div>
+        <div class="rk">${cat ? `${cat} · ` : ''}${n0(per100.kcal)} kcal · ${n1(per100.protein)} g Eiweiß pro 100 g</div>
         <div class="rest"><span>Rest im Topf</span><span>${n0(rest)} g von ${n0(cw)} g</span></div>
         <div class="rbar"><i style="width:${cw > 0 ? (rest / cw) * 100 : 0}%"></i></div>
       </button>`;
   }).join('');
 }
+
+document.addEventListener('input', (ev) => {
+  if (ev.target.id !== 'rec-q') return;
+  S.recQ = ev.target.value;
+  const l = $('#rec-list');
+  if (l) l.innerHTML = recipeList();
+});
 
 /* ---------- Login ---------- */
 
@@ -1071,12 +1118,18 @@ async function manualOk(sh) {
 
 /* ----- Rezept-Editor ----- */
 // sh: { type:'recipe', draft:{ id, name, ingredients:[{..., grams:'string'}], cookedWeight:'string', consumedG, reset } }
+// neues Rezept: vorausgewählt, was in der Liste gerade gefiltert ist
+function newRecipeCategory() {
+  const f = getRecFilter();
+  return f.main && f.sub ? `${f.main}-${f.sub}` : '';
+}
+
 function openRecipe(r) {
   const draft = r ? {
-    id: r.id, name: r.name, consumedG: Number(r.consumedG) || 0, reset: false,
+    id: r.id, name: r.name, category: r.category || '', consumedG: Number(r.consumedG) || 0, reset: false,
     cookedWeight: strNum(r.cookedWeight),
     ingredients: (r.ingredients || []).map((i) => ({ ...i, grams: strNum(i.grams) })),
-  } : { id: null, name: '', consumedG: 0, reset: false, cookedWeight: '', ingredients: [] };
+  } : { id: null, name: '', category: newRecipeCategory(), consumedG: 0, reset: false, cookedWeight: '', ingredients: [] };
   openSheet({ type: 'recipe', draft });
 }
 
@@ -1094,6 +1147,10 @@ SHEETS.recipe = (sh) => {
     title: d.id ? 'Rezept' : 'Neues Rezept',
     html: `
       <div class="field"><label>Name</label><input class="input" id="rname" value="${esc(d.name)}" placeholder="z. B. Chili con Carne" autocapitalize="sentences"></div>
+      <div class="field"><label>Kategorie</label><select class="input" id="rcat">
+        <option value="">ohne Kategorie</option>
+        ${REC_CATS.map((c) => c[2].map((x) => `<option value="${c[0]}-${x[0]}" ${d.category === `${c[0]}-${x[0]}` ? 'selected' : ''}>${c[1]} · ${x[1]}</option>`).join('')).join('')}
+      </select></div>
       <div class="sec">Zutaten (roh)</div>
       ${d.ingredients.length ? `<div class="list">${d.ingredients.map((i, idx) => `
         <div class="ing">
@@ -1116,6 +1173,7 @@ SHEETS.recipe = (sh) => {
       <button class="btn danger" data-a="recipe-del">Rezept löschen</button>` : ''}`,
     after: () => {
       $('#rname').addEventListener('input', (ev) => { d.name = ev.target.value; });
+      $('#rcat').addEventListener('change', (ev) => { d.category = ev.target.value; });
       $('#cw').addEventListener('input', (ev) => { d.cookedWeight = ev.target.value; $('#rsum').innerHTML = recipeSummary(d); });
       document.querySelectorAll('[data-ig]').forEach((inp) => inp.addEventListener('input', () => {
         d.ingredients[Number(inp.dataset.ig)].grams = inp.value;
@@ -1143,7 +1201,7 @@ async function recipeSave(sh) {
   const ingredients = d.ingredients.map((i) => ({
     name: i.name, grams: numOr0(i.grams), kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, sugar: i.sugar, fiber: i.fiber || 0, satFat: i.satFat || 0, salt: i.salt || 0, sugarClass: i.sugarClass,
   }));
-  const saved = await guarded(() => api('recipe_save', { id: d.id, name: d.name.trim(), ingredients, cookedWeight: cw, reset: !!d.reset }));
+  const saved = await guarded(() => api('recipe_save', { id: d.id, name: d.name.trim(), category: d.category || '', ingredients, cookedWeight: cw, reset: !!d.reset }));
   if (!saved) return;
   const idx = S.recipes.findIndex((r) => r.id === saved.id);
   if (idx >= 0) S.recipes.splice(idx, 1);
@@ -1302,6 +1360,8 @@ document.addEventListener('click', async (ev) => {
     case 'manual-ok': manualOk(sh); break;
 
     case 'recipe-new': openRecipe(null); break;
+    case 'rec-main': setRecFilter({ main: el.dataset.v, sub: '' }); render(); break;
+    case 'rec-sub': setRecFilter({ ...getRecFilter(), sub: el.dataset.v }); render(); break;
     case 'recipe-open': openRecipe(S.recipes.find((r) => r.id === el.dataset.id)); break;
     case 'ing-add':
       openSheet({ type: 'pick', mode: 'ingredient', recipeSheet: sh, q: '', local: [], off: [], offState: 'idle' });
