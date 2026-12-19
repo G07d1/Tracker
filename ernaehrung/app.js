@@ -271,6 +271,17 @@ function entryFree(e) {
   return e.sugar_class === 'f' ? Number(e.sugar) || 0 : 0;
 }
 
+// zugeklappte Mahlzeiten: pro Gerät, nur für den jeweiligen Tag
+const COLLAPSE_KEY = 'et_collapsed';
+function getCollapsed(day) {
+  try { const c = JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '{}'); return c.day === day && Array.isArray(c.slots) ? c.slots : []; } catch (e) { return []; }
+}
+function toggleCollapsed(day, slot) {
+  const cur = getCollapsed(day);
+  const slots = cur.includes(slot) ? cur.filter((x) => x !== slot) : [...cur, slot];
+  try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify({ day, slots })); } catch (e) { /* egal */ }
+}
+
 function trackerView() {
   const day = dayKey(S.dayOffset);
   const list = dayEntries(day);
@@ -289,12 +300,20 @@ function trackerView() {
     </div>`;
   const ml = (Number(S.water[day]) || 0) + list.filter((e) => e.is_water).reduce((a, e) => a + (Number(e.grams) || 0), 0);
 
+  const closed = getCollapsed(day);
   const slots = SLOTS.map((s) => {
     const es = list.filter((e) => e.slot === s.id);
-    const kc = es.reduce((a, e) => a + (Number(e.kcal) || 0), 0);
+    const tot = (k) => es.reduce((a, e) => a + (Number(e[k]) || 0), 0);
+    const kc = tot('kcal');
+    const shut = es.length > 0 && closed.includes(s.id);
+    const head = es.length
+      ? `<div class="slot-head tap" data-a="slot-toggle" data-slot="${s.id}"><h2><i class="caret">${shut ? '▸' : '▾'}</i>${s.label}</h2><span>${n0(kc)} kcal</span></div>
+         ${shut ? `<div class="slot-macros">F ${n0(tot('fat'))} · K ${n0(tot('carbs'))} · E ${n0(tot('protein'))} g</div>` : ''}`
+      : `<div class="slot-head"><h2>${s.label}</h2></div>`;
+    if (shut) return `<div class="card slot-closed">${head}</div>`;
     return `
       <div class="card">
-        <div class="slot-head"><h2>${s.label}</h2>${es.length ? `<span>${n0(kc)} kcal</span>` : ''}</div>
+        ${head}
         ${es.map((e) => `
           <div class="entry" data-a="entry-edit" data-id="${e.id}">
             <div class="main">
@@ -499,7 +518,32 @@ function renderSheet() {
     root.querySelector('.sheet-body').scrollTop = keepScroll;
   }
   if (view.after) view.after(sh);
+  fitSheet();
 }
+
+// iOS: Tastatur verdeckt das Unterfenster -> Fenster auf den sichtbaren Bereich über der Tastatur verkleinern
+function fitSheet() {
+  const el = document.querySelector('#sheet-root .sheet');
+  const vv = window.visualViewport;
+  if (!el || !vv) return;
+  const kb = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+  el.style.bottom = kb > 1 ? `${kb}px` : '';
+  el.style.maxHeight = kb > 1 ? `${Math.round(vv.height - 8)}px` : '';
+}
+function revealFocused() {
+  const a = document.activeElement;
+  const body = document.querySelector('#sheet-root .sheet-body');
+  if (!a || !body || !body.contains(a) || !a.matches('input, textarea, select')) return;
+  const b = body.getBoundingClientRect();
+  const r = a.getBoundingClientRect();
+  if (r.top < b.top + 8 || r.bottom > b.bottom - 8) body.scrollTop += r.top - b.top - Math.max(8, (b.height - r.height) / 3);
+}
+if (window.visualViewport) {
+  const onVV = () => { fitSheet(); revealFocused(); };
+  window.visualViewport.addEventListener('resize', onVV);
+  window.visualViewport.addEventListener('scroll', onVV);
+}
+document.addEventListener('focusin', () => setTimeout(() => { fitSheet(); revealFocused(); }, 350));
 
 const SHEETS = {};
 
@@ -1294,6 +1338,7 @@ document.addEventListener('click', async (ev) => {
     case 'ee-save': await entryEditSave(sh); break;
     case 'ee-del': if (await deleteEntry(sh.entry.id)) closeAllSheets(); break;
 
+    case 'slot-toggle': toggleCollapsed(dayKey(S.dayOffset), el.dataset.slot); render(); break;
     case 'add':
       openSheet({ type: 'pick', mode: 'entry', slot: el.dataset.slot, day: dayKey(S.dayOffset), q: '', local: [], off: [], offState: 'idle' });
       break;
