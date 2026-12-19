@@ -56,14 +56,27 @@ function kcalGoal(g) {
 }
 
 // Stichwort-Vorschlag für die WHO-Zuckereinordnung
-function suggestSugarClass(name) {
-  const t = String(name || '').toLowerCase();
-  const free = ['saft', 'cola', 'limo', 'schokolade', 'schoko', 'zucker', 'honig', 'sirup', 'bonbon', 'gummi', 'keks', 'kuchen', 'torte', 'eis', 'nutella', 'marmelade', 'konfitüre', 'praline', 'riegel', 'energy', 'fanta', 'sprite', 'eistee', 'nektar', 'pudding', 'müsliriegel', 'waffel', 'donut', 'croissant', 'ketchup'];
-  const notFree = ['apfel', 'banane', 'birne', 'beere', 'orange', 'kiwi', 'mango', 'traube', 'melone', 'ananas', 'pfirsich', 'kirsche', 'pflaume', 'milch', 'joghurt', 'quark', 'skyr', 'käse', 'gemüse', 'karotte', 'tomate', 'paprika', 'gurke', 'salat', 'kartoffel', 'zwiebel', 'brokkoli', 'spinat', 'kefir', 'buttermilch', 'ei', 'fleisch', 'hähnchen', 'fisch', 'lachs', 'reis', 'hafer', 'nudel'];
-  const dry = ['getrocknet', 'trocken', 'smoothie', 'natur gesüßt', 'fruchtjoghurt'];
-  if (dry.some((w) => t.includes(w))) return 'g';
-  if (free.some((w) => t.includes(w))) return 'f';
-  if (notFree.some((w) => t.includes(w))) return 'n';
+// WHO-Zucker-Einordnung raten (nur Vorschlag, in "Werte bearbeiten" änderbar).
+// Stichwörter zählen nur als ganzes Wort, am Wortanfang oder Wortende (Orangen|saft, Milch|schokolade),
+// nicht mitten im Wort – sonst wäre Sp-eis-equark oder R-eis "Eis".
+function suggestSugarClass(name, ingredients) {
+  const words = String(name || '').toLowerCase().split(/[^a-zäöüß]+/).filter(Boolean);
+  const hit = (list, exact = []) => words.some((w) => exact.includes(w) || list.some((k) => w === k || w.startsWith(k) || w.endsWith(k)));
+  const free = ['saft', 'cola', 'limo', 'schokolade', 'schoko', 'zucker', 'honig', 'sirup', 'bonbon', 'gummi', 'keks', 'kuchen', 'torte', 'speiseeis', 'eiscreme', 'vanilleeis', 'sahneeis', 'fruchteis', 'milcheis', 'softeis', 'wassereis', 'stieleis', 'nutella', 'marmelade', 'konfitüre', 'praline', 'riegel', 'energy', 'fanta', 'sprite', 'eistee', 'nektar', 'pudding', 'waffel', 'donut', 'croissant', 'ketchup'];
+  const notFree = ['apfel', 'banane', 'birne', 'beere', 'orange', 'kiwi', 'mango', 'traube', 'melone', 'ananas', 'pfirsich', 'kirsche', 'pflaume', 'milch', 'joghurt', 'quark', 'skyr', 'käse', 'gemüse', 'karotte', 'tomate', 'paprika', 'gurke', 'salat', 'kartoffel', 'zwiebel', 'brokkoli', 'spinat', 'kefir', 'buttermilch', 'fleisch', 'hähnchen', 'fisch', 'lachs', 'reis', 'hafer', 'nudel', 'stärke', 'mehl'];
+  const dry = ['getrocknet', 'trocken', 'smoothie', 'fruchtjoghurt'];
+  const juice = ['saft', 'nektar', 'honig', 'sirup', 'smoothie'];
+  // Zutatenliste (Open Food Facts) ist treffsicherer als der Name
+  const ing = String(ingredients || '').toLowerCase();
+  if (ing) {
+    if (/zucker|sirup|honig|dextrose|glu[ck]ose|fru[ck]tose|saccharose|maltose|dicksaft|saftkonzentrat|melasse|sugar|syrup|honey/.test(ing)) return 'f';
+    if (hit(juice)) return 'f'; // Saft & Co. sind laut WHO freie Zucker, auch ohne Zuckerzusatz
+    if (hit(dry)) return 'g';
+    return hit(notFree, ['ei', 'eier']) ? 'n' : 'g';
+  }
+  if (hit(dry)) return 'g';
+  if (hit(free, ['eis'])) return 'f';
+  if (hit(notFree, ['ei', 'eier'])) return 'n';
   return 'g';
 }
 
@@ -685,11 +698,11 @@ function fromOff(p, code) {
     kcal: r1(vals.kcal ?? 0), protein: r1(vals.protein ?? 0), carbs: r1(vals.carbs ?? 0),
     fat: r1(vals.fat ?? 0), sugar: r1(vals.sugar ?? 0), fiber: r1(val('fiber') ?? 0), satFat: r2(val('saturated-fat') ?? 0),
     salt: r2(val('salt') ?? (val('sodium') != null ? val('sodium') * 2.5 : 0)),
-    sugarClass: suggestSugarClass(`${name} ${p.categories || ''}`), source: 'off', missing,
+    sugarClass: suggestSugarClass(`${name} ${p.categories || ''}`, p.ingredients_text_de || p.ingredients_text || ''), source: 'off', missing,
   };
 }
 
-const OFF_FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,categories,nutriments';
+const OFF_FIELDS = 'code,product_name,product_name_de,generic_name_de,brands,categories,nutriments,ingredients_text_de,ingredients_text';
 
 async function offSearch(sh) {
   const q = sh.q.trim();
