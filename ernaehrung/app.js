@@ -80,7 +80,14 @@ function suggestSugarClass(name, ingredients) {
   return 'g';
 }
 
-function sugarBadge(cls, grams) {
+// freier Zucker je 100 g: bei Rezepten mitgerechnet, sonst ganzer Zucker wenn "freie Zucker"
+function freeOf(it) {
+  if (it.freeSugar != null && !Number.isNaN(Number(it.freeSugar))) return Number(it.freeSugar);
+  return it.sugarClass === 'f' ? Number(it.sugar) || 0 : 0;
+}
+// Badge: bei "freie Zucker" nur den freien Anteil zeigen (Rezepte), sonst den Zucker
+function sugarBadge(cls, grams, free) {
+  if (cls === 'f' && free != null) grams = free;
   if (!(grams > 0.05)) return '';
   const c = SUGAR[cls] ? cls : 'g';
   return `<span class="badge ${c}">${SUGAR[c].short} · ${n1(grams)} g</span>`;
@@ -98,16 +105,17 @@ function scale(per100, grams) {
     fiber: r1((Number(per100.fiber) || 0) * f),
     satFat: r2((Number(per100.satFat) || 0) * f),
     salt: r2((Number(per100.salt) || 0) * f),
+    freeSugar: r1(freeOf(per100) * f),
   };
 }
 
 function recipeTotals(rec) {
-  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, fiber: 0, satFat: 0, salt: 0, raw: 0 };
+  const t = { kcal: 0, protein: 0, carbs: 0, fat: 0, sugar: 0, fiber: 0, satFat: 0, salt: 0, freeSugar: 0, raw: 0 };
   let cls = 'n';
   for (const i of rec.ingredients || []) {
     const g = Number(i.grams) || 0;
     const s = scale(i, g);
-    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber', 'satFat', 'salt']) t[k] += s[k];
+    for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber', 'satFat', 'salt', 'freeSugar']) t[k] += s[k];
     t.raw += g;
     if (s.sugar > 0.05) {
       if (i.sugarClass === 'f') cls = 'f';
@@ -116,7 +124,7 @@ function recipeTotals(rec) {
   }
   const cw = Number(rec.cookedWeight) || 0;
   const per100 = {};
-  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber', 'satFat', 'salt']) per100[k] = cw > 0 ? (t[k] / cw) * 100 : 0;
+  for (const k of ['kcal', 'protein', 'carbs', 'fat', 'sugar', 'fiber', 'satFat', 'salt', 'freeSugar']) per100[k] = cw > 0 ? (t[k] / cw) * 100 : 0;
   return { totals: t, per100, sugarClass: cls };
 }
 
@@ -258,12 +266,17 @@ function limit(label, v, max, atLeast) {
   return `<div class="lim ${ok ? 'ok' : 'bad'}"><span>${label}</span><b>${n1(v)}</b> / ${n0(max)} g</div>`;
 }
 
+function entryFree(e) {
+  if (e.free_sugar != null) return Number(e.free_sugar) || 0;
+  return e.sugar_class === 'f' ? Number(e.sugar) || 0 : 0;
+}
+
 function trackerView() {
   const day = dayKey(S.dayOffset);
   const list = dayEntries(day);
   const sum = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sat_fat: 0, salt: 0 };
   for (const e of list) for (const k in sum) sum[k] += Number(e[k]) || 0;
-  const freeSugar = list.filter((e) => e.sugar_class === 'f').reduce((a, e) => a + (Number(e.sugar) || 0), 0);
+  const freeSugar = list.reduce((a, e) => a + entryFree(e), 0);
   const goal = kcalGoal(S.goals);
   const left = goal - sum.kcal;
   const over = left < 0;
@@ -286,7 +299,7 @@ function trackerView() {
           <div class="entry" data-a="entry-edit" data-id="${e.id}">
             <div class="main">
               <div class="name">${esc(e.name)}</div>
-              <div class="sub">${n0(e.grams)} ${e.is_water ? 'ml' : 'g'} ${sugarBadge(e.sugar_class, Number(e.sugar))}</div>
+              <div class="sub">${n0(e.grams)} ${e.is_water ? 'ml' : 'g'} ${sugarBadge(e.sugar_class, Number(e.sugar), entryFree(e))}</div>
             </div>
             <div class="kc">${n0(e.kcal)} kcal</div>
             <button class="del" data-a="entry-del" data-id="${e.id}" aria-label="Löschen">×</button>
@@ -854,7 +867,7 @@ function openEntryEdit(e) {
   const g = Number(e.grams) || 0;
   const per = (k) => (g > 0 ? ((Number(e[k]) || 0) * 100) / g : 0);
   // je 100 g aus dem Eintrag zurückrechnen, damit die Vorschau mitläuft
-  const item = { kcal: per('kcal'), protein: per('protein'), carbs: per('carbs'), fat: per('fat'), sugar: per('sugar'), sugarClass: e.sugar_class };
+  const item = { kcal: per('kcal'), protein: per('protein'), carbs: per('carbs'), fat: per('fat'), sugar: per('sugar'), freeSugar: g > 0 ? (entryFree(e) * 100) / g : 0, sugarClass: e.sugar_class };
   openSheet({ type: 'entryEdit', entry: e, item, grams: String(r1(g)).replace('.', ','), slot: e.slot });
 }
 
@@ -967,7 +980,7 @@ function labelTable(it) {
 }
 function amountSugar(sh) {
   const v = scale(sh.item, numOr0(sh.grams));
-  return v.sugar > 0.05 ? sugarBadge(sh.item.sugarClass, v.sugar) : '';
+  return v.sugar > 0.05 ? sugarBadge(sh.item.sugarClass, v.sugar, v.freeSugar) : '';
 }
 
 async function amountOk(sh) {
@@ -1366,7 +1379,7 @@ document.addEventListener('click', async (ev) => {
         item = { recipeId: r.id, name: r.name, brand: '', ...per100, sugarClass, rest: r.cookedWeight - r.consumedG };
       } else if (el.dataset.src === 'recent') {
         const r = S.recent[i];
-        item = { id: r.foodId || null, name: r.name, brand: '', kcal: Number(r.kcal), protein: Number(r.protein), carbs: Number(r.carbs), fat: Number(r.fat), sugar: Number(r.sugar), fiber: Number(r.fiber) || 0, satFat: Number(r.satFat) || 0, salt: Number(r.salt) || 0, sugarClass: r.sugarClass, isWater: !!r.isWater, source: 'recent' };
+        item = { id: r.foodId || null, name: r.name, brand: '', kcal: Number(r.kcal), protein: Number(r.protein), carbs: Number(r.carbs), fat: Number(r.fat), sugar: Number(r.sugar), fiber: Number(r.fiber) || 0, satFat: Number(r.satFat) || 0, salt: Number(r.salt) || 0, freeSugar: r.freeSugar, sugarClass: r.sugarClass, isWater: !!r.isWater, source: 'recent' };
       } else if (el.dataset.src === 'local') {
         item = { ...sh.local[i] };
       } else {
