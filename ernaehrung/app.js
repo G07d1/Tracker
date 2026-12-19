@@ -503,7 +503,8 @@ function goalFormKcal(f) { return kcalGoal({ protein: numOr0(f.protein), carbs: 
 /* ----- Lebensmittel wählen (für Tagebuch oder Rezept-Zutat) ----- */
 // sh: { type:'pick', mode:'entry'|'ingredient', slot, day, recipeDraft?, q, local, off, offState, seq }
 SHEETS.pick = (sh) => {
-  const slotLabel = sh.mode === 'entry' ? SLOTS.find((s) => s.id === sh.slot).label : 'Zutat';
+  const slotLabel = sh.mode === 'entry' ? SLOTS.find((s) => s.id === sh.slot).label
+    : sh.replaceIdx != null ? 'Zutat tauschen' : 'Zutat';
   return {
     title: slotLabel,
     html: `
@@ -753,7 +754,9 @@ async function handleBarcode(sh, raw) {
 // sh: { type:'amount', parent, item, grams }
 function openAmount(parent, item) {
   // Beim Essen die zuletzt gegessene Menge vorschlagen (bei Rezept-Zutaten nicht)
-  const last = parent.mode === 'entry' ? S.lastGrams[String(item.name || '').toLowerCase()] : null;
+  // beim Tauschen einer Rezept-Zutat die bisherige Menge übernehmen
+  const last = parent.mode === 'entry' ? S.lastGrams[String(item.name || '').toLowerCase()]
+    : parent.replaceIdx != null ? numOr0(parent.recipeSheet.draft.ingredients[parent.replaceIdx]?.grams) : null;
   const grams = last > 0 ? strNum(last) : '';
   openSheet({ type: 'amount', parent, item, grams, fromLast: !!grams });
 }
@@ -842,12 +845,12 @@ SHEETS.amount = (sh) => {
         ${isRecipe ? `<div class="sub">Noch ${n0(rest)} g im Topf</div>` : ''}
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
-      <div class="field"><label>Menge${sh.fromLast ? ' <span style="font-weight:500">· wie beim letzten Mal</span>' : ''}</label>
+      <div class="field"><label>Menge${sh.fromLast ? ` <span style="font-weight:500">· ${sh.parent.replaceIdx != null ? 'wie bisher' : 'wie beim letzten Mal'}</span>` : ''}</label>
         <div class="gram-row"><input class="input" id="grams" inputmode="decimal" value="${esc(sh.grams)}"><span>${it.isWater ? 'ml' : 'g'}</span></div>
       </div>
       <div class="preview" id="preview">${amountPreview(sh)}</div>
       <div id="sugar-line" style="margin:-4px 0 14px">${amountSugar(sh)}</div>
-      <button class="btn" id="amount-ok" data-a="amount-ok" ${numOr0(sh.grams) > 0 ? '' : 'disabled'}>${sh.parent.mode === 'entry' ? 'Hinzufügen' : 'Zur Zutatenliste'}</button>
+      <button class="btn" id="amount-ok" data-a="amount-ok" ${numOr0(sh.grams) > 0 ? '' : 'disabled'}>${sh.parent.mode === 'entry' ? 'Hinzufügen' : sh.parent.replaceIdx != null ? 'Zutat tauschen' : 'Zur Zutatenliste'}</button>
       ${!isRecipe ? '<button class="btn light" data-a="edit-food">Werte bearbeiten</button>' : ''}
       ${labelTable(it)}`,
     after: () => {
@@ -901,11 +904,14 @@ async function amountOk(sh) {
     const food = await ensureSaved(it);
     if (!food) { if (btn) btn.disabled = false; return; }
     const draft = parent.recipeSheet.draft;
-    draft.ingredients.push({
+    const ing = {
       name: food.name, grams: String(r1(grams)).replace('.', ','),
       kcal: food.kcal, protein: food.protein, carbs: food.carbs, fat: food.fat, sugar: food.sugar,
       fiber: food.fiber || 0, satFat: food.satFat || 0, salt: food.salt || 0, sugarClass: food.sugarClass,
-    });
+    };
+    // Tauschen: an derselben Stelle ersetzen, sonst unten anhängen
+    if (parent.replaceIdx != null && draft.ingredients[parent.replaceIdx]) draft.ingredients[parent.replaceIdx] = ing;
+    else draft.ingredients.push(ing);
     // zurück zum Rezept-Editor
     while (sheets.length && topSheet() !== parent.recipeSheet) sheets.pop();
     renderSheet();
@@ -1062,7 +1068,12 @@ SHEETS.recipe = (sh) => {
       <div class="sec">Zutaten (roh)</div>
       ${d.ingredients.length ? `<div class="list">${d.ingredients.map((i, idx) => `
         <div class="ing">
-          <div class="main"><div class="name">${esc(i.name)}</div><div class="sub" style="font-size:13px;color:var(--muted)">${n0(i.kcal)} kcal / 100 g</div></div>
+          <div class="main"><div class="name">${esc(i.name)}</div><div class="sub" style="font-size:13px;color:var(--muted)">${n0(i.kcal)} kcal / 100 g</div>
+            <div class="itools">
+              <button data-a="ing-up" data-i="${idx}" ${idx === 0 ? 'disabled' : ''} aria-label="Nach oben">▲</button>
+              <button data-a="ing-down" data-i="${idx}" ${idx === d.ingredients.length - 1 ? 'disabled' : ''} aria-label="Nach unten">▼</button>
+              <button data-a="ing-swap" data-i="${idx}">Tauschen</button>
+            </div></div>
           <input class="g" inputmode="decimal" data-ig="${idx}" value="${esc(i.grams)}"><span style="color:var(--muted);font-weight:600">g</span>
           <button class="del" data-a="ing-del" data-i="${idx}" aria-label="Entfernen">×</button>
         </div>`).join('')}</div>` : '<div class="hint" style="padding-top:0">Noch keine Zutaten.</div>'}
@@ -1265,6 +1276,19 @@ document.addEventListener('click', async (ev) => {
     case 'recipe-open': openRecipe(S.recipes.find((r) => r.id === el.dataset.id)); break;
     case 'ing-add':
       openSheet({ type: 'pick', mode: 'ingredient', recipeSheet: sh, q: '', local: [], off: [], offState: 'idle' });
+      break;
+    case 'ing-up':
+    case 'ing-down': {
+      const list = sh.draft.ingredients;
+      const i = Number(el.dataset.i);
+      const j = a === 'ing-up' ? i - 1 : i + 1;
+      if (j < 0 || j >= list.length) break;
+      [list[i], list[j]] = [list[j], list[i]];
+      renderSheet();
+      break;
+    }
+    case 'ing-swap':
+      openSheet({ type: 'pick', mode: 'ingredient', recipeSheet: sh, replaceIdx: Number(el.dataset.i), q: '', local: [], off: [], offState: 'idle' });
       break;
     case 'ing-del':
       sh.draft.ingredients.splice(Number(el.dataset.i), 1);

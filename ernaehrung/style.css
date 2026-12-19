@@ -222,6 +222,9 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .ing { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .ing:last-child { border-bottom: 0; }
 .ing .main { flex: 1; min-width: 0; }
+.ing .itools { display: flex; gap: 6px; margin-top: 6px; }
+.ing .itools button { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); font-size: 12.5px; font-weight: 650; color: var(--ink); }
+.ing .itools button:disabled { opacity: .35; }
 .ing .g { width: 82px; padding: 8px; border-radius: 10px; border: 1px solid var(--line); text-align: right; }
 .sumline { font-size: 15px; font-weight: 650; margin: 10px 0 14px; }
 .sumline span { color: var(--muted); font-weight: 500; }
