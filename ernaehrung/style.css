@@ -238,3 +238,14 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 #toast button { color: inherit; font-weight: 750; text-decoration: underline; padding: 6px 2px; margin: -6px 0; }
 .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: rot .8s linear infinite; vertical-align: -3px; margin-right: 6px; }
 @keyframes rot { to { transform: rotate(360deg); } }
+
+/* Nährwerte wie auf dem Etikett */
+.ntable { border: 1.5px solid var(--line); border-radius: 12px; overflow: hidden; margin: 4px 0 14px; background: var(--card); font-size: 15px; }
+.ntable .nhead { display: flex; justify-content: space-between; padding: 8px 12px; background: var(--soft); font-weight: 700; font-size: 13px; color: var(--muted); }
+.ntable .nrow { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-top: 1px solid var(--line); }
+.ntable .nrow > span { flex: 1; }
+.ntable .nrow b { font-weight: 650; white-space: nowrap; }
+.ntable .nrow.sub > span { padding-left: 16px; color: var(--muted); font-size: 14px; }
+.ntable.form .nrow { padding: 5px 8px 5px 12px; }
+.ntable.form .input { width: 96px; flex: none; padding: 8px 10px; text-align: right; }
+.ntable.form em { font-style: normal; color: var(--muted); width: 30px; font-size: 14px; }

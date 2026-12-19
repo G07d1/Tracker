@@ -291,14 +291,14 @@ function trackerView() {
       <div class="eaten">${n0(sum.kcal)} von ${n0(goal)} kcal gegessen</div>
       <div class="kbar ${over ? 'over' : ''}"><i style="width:${pct(sum.kcal, goal)}%"></i></div>
       <div class="macros">
-        ${macro('protein', 'Protein', 'var(--protein)')}
-        ${macro('carbs', 'Kohlenhydrate', 'var(--carbs)')}
         ${macro('fat', 'Fett', 'var(--fat)')}
+        ${macro('carbs', 'Kohlenhydrate', 'var(--carbs)')}
+        ${macro('protein', 'Eiweiß', 'var(--protein)')}
       </div>
       <div class="limits">
-        ${limit('Ballaststoffe', sum.fiber, LIMITS.fiber, true)}
-        ${limit('Freie Zucker', freeSugar, (goal * 0.1) / 4, false)}
         ${limit('Ges. Fett', sum.sat_fat, (goal * 0.1) / 9, false)}
+        ${limit('Freie Zucker', freeSugar, (goal * 0.1) / 4, false)}
+        ${limit('Ballaststoffe', sum.fiber, LIMITS.fiber, true)}
         ${limit('Salz', sum.salt, LIMITS.salt, false)}
       </div>
     </div>
@@ -323,7 +323,7 @@ function recipesView() {
     return `
       <button class="card recipe" data-a="recipe-open" data-id="${r.id}">
         <div class="rn">${esc(r.name)}</div>
-        <div class="rk">${n0(per100.kcal)} kcal · ${n1(per100.protein)} g Protein pro 100 g</div>
+        <div class="rk">${n0(per100.kcal)} kcal · ${n1(per100.protein)} g Eiweiß pro 100 g</div>
         <div class="rest"><span>Rest im Topf</span><span>${n0(rest)} g von ${n0(cw)} g</span></div>
         <div class="rbar"><i style="width:${cw > 0 ? (rest / cw) * 100 : 0}%"></i></div>
       </button>`;
@@ -472,9 +472,9 @@ SHEETS.goals = (sh) => ({
   html: `
     <div class="sec" style="margin-top:4px">Ziele</div>
     <div class="grid3">
-      <div class="field"><label>Protein (g)</label><input class="input" inputmode="decimal" data-f="protein" value="${esc(sh.form.protein)}"></div>
-      <div class="field"><label>Kohlenh. (g)</label><input class="input" inputmode="decimal" data-f="carbs" value="${esc(sh.form.carbs)}"></div>
       <div class="field"><label>Fett (g)</label><input class="input" inputmode="decimal" data-f="fat" value="${esc(sh.form.fat)}"></div>
+      <div class="field"><label>Kohlenh. (g)</label><input class="input" inputmode="decimal" data-f="carbs" value="${esc(sh.form.carbs)}"></div>
+      <div class="field"><label>Eiweiß (g)</label><input class="input" inputmode="decimal" data-f="protein" value="${esc(sh.form.protein)}"></div>
     </div>
     <div class="sumline">= <span id="goal-kcal">${n0(goalFormKcal(sh.form))}</span> kcal pro Tag <span>(automatisch)</span></div>
     <div class="sec" style="margin-top:22px">Wasser</div>
@@ -613,7 +613,7 @@ function fromOff(p, code) {
   };
   let kcal = val('energy-kcal');
   if (kcal === null && val('energy') !== null) kcal = val('energy') / 4.184;
-  const vals = { kcal, protein: val('proteins'), carbs: val('carbohydrates'), fat: val('fat'), sugar: val('sugars') };
+  const vals = { kcal, fat: val('fat'), carbs: val('carbohydrates'), sugar: val('sugars'), protein: val('proteins') };
   const missing = Object.keys(vals).filter((k) => vals[k] === null || !Number.isFinite(vals[k]));
   const name = (p.product_name_de || p.product_name || p.generic_name_de || '').trim();
   // Marke kommt mal als Text "A, B", mal als Liste ["xx:gut-und-gunstig"]
@@ -763,14 +763,14 @@ SHEETS.amount = (sh) => {
   const isRecipe = !!it.recipeId;
   const rest = isRecipe ? Math.max(0, it.rest) : null;
   const missing = it.missing || [];
-  const names = { kcal: 'Kalorien', protein: 'Protein', carbs: 'Kohlenhydrate', fat: 'Fett', sugar: 'Zucker' };
-  const per100 = `${n0(it.kcal)} kcal · P ${n1(it.protein)} · KH ${n1(it.carbs)} · F ${n1(it.fat)} · Zucker ${n1(it.sugar)} g · Ballaststoffe ${n1(it.fiber || 0)} g · ges. Fett ${n1(it.satFat || 0)} g · Salz ${n2(it.salt || 0)} g`;
+  const names = { kcal: 'Kalorien', protein: 'Eiweiß', carbs: 'Kohlenhydrate', fat: 'Fett', sugar: 'Zucker' };
+  const src = it.brand || (it.source === 'bls' ? 'BLS' : '');
   return {
     title: 'Menge',
     html: `
       <div class="picked">
         <div class="name">${esc(it.name)}</div>
-        <div class="sub">${esc([it.brand || (it.source === 'bls' ? 'BLS' : ''), 'je 100 g: ' + per100].filter(Boolean).join(' — '))}</div>
+        ${src ? `<div class="sub">${esc(src)}</div>` : ''}
         ${isRecipe ? `<div class="sub">Noch ${n0(rest)} g im Topf</div>` : ''}
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
@@ -780,7 +780,8 @@ SHEETS.amount = (sh) => {
       <div class="preview" id="preview">${amountPreview(sh)}</div>
       <div id="sugar-line" style="margin:-4px 0 14px">${amountSugar(sh)}</div>
       <button class="btn" id="amount-ok" data-a="amount-ok" ${numOr0(sh.grams) > 0 ? '' : 'disabled'}>${sh.parent.mode === 'entry' ? 'Hinzufügen' : 'Zur Zutatenliste'}</button>
-      ${!isRecipe ? '<button class="btn light" data-a="edit-food">Werte bearbeiten</button>' : ''}`,
+      ${!isRecipe ? '<button class="btn light" data-a="edit-food">Werte bearbeiten</button>' : ''}
+      ${labelTable(it)}`,
     after: () => {
       const g = $('#grams');
       g.addEventListener('input', () => {
@@ -798,9 +799,21 @@ SHEETS.amount = (sh) => {
 function amountPreview(sh) {
   const v = scale(sh.item, numOr0(sh.grams));
   return `<div><b>${n0(v.kcal)}</b><span>kcal</span></div>
-    <div><b style="color:var(--protein)">${n1(v.protein)}</b><span>Protein</span></div>
+    <div><b style="color:var(--fat)">${n1(v.fat)}</b><span>Fett</span></div>
     <div><b style="color:var(--carbs)">${n1(v.carbs)}</b><span>KH</span></div>
-    <div><b style="color:var(--fat)">${n1(v.fat)}</b><span>Fett</span></div>`;
+    <div><b style="color:var(--protein)">${n1(v.protein)}</b><span>Eiweiß</span></div>`;
+}
+
+// Nährwerte je 100 g in der Reihenfolge wie auf dem Etikett
+const LABEL_ROWS = [
+  ['kcal', 'Energie', 'kcal'], ['fat', 'Fett', 'g'], ['satFat', 'davon gesättigte Fettsäuren', 'g', true],
+  ['carbs', 'Kohlenhydrate', 'g'], ['sugar', 'davon Zucker', 'g', true], ['fiber', 'Ballaststoffe', 'g'],
+  ['protein', 'Eiweiß', 'g'], ['salt', 'Salz', 'g'],
+];
+function labelTable(it) {
+  return `<div class="ntable"><div class="nhead"><span>Nährwerte</span><span>je 100 ${it.isWater ? 'ml' : 'g'}</span></div>
+    ${LABEL_ROWS.map(([k, label, unit, sub]) => `<div class="nrow${sub ? ' sub' : ''}"><span>${label}</span><b>${k === 'kcal' ? n0(it[k]) : k === 'salt' ? n2(it[k] || 0) : n1(it[k] || 0)} ${unit}</b></div>`).join('')}
+  </div>`;
 }
 function amountSugar(sh) {
   const v = scale(sh.item, numOr0(sh.grams));
@@ -890,7 +903,6 @@ function openManual(parent, base = {}, note = '') {
 SHEETS.manual = (sh) => {
   const f = sh.form;
   const editing = !!sh.base.id || sh.base.source === 'off';
-  const num = (k, label) => `<div class="field"><label>${label}</label><input class="input" inputmode="decimal" data-mf="${k}" value="${esc(f[k])}" placeholder="0"></div>`;
   return {
     title: editing ? 'Werte bearbeiten' : 'Manuell eintragen',
     html: `
@@ -899,8 +911,9 @@ SHEETS.manual = (sh) => {
       <div class="field"><label>Marke (optional)</label><input class="input" data-mf="brand" value="${esc(f.brand)}"></div>
       ${sh.base.barcode ? `<div class="hint" style="padding-top:0">Barcode ${esc(sh.base.barcode)}</div>` : ''}
       <div class="sec">Nährwerte je 100 g</div>
-      <div class="grid2">${num('kcal', 'Kalorien (kcal)')}${num('protein', 'Protein (g)')}${num('carbs', 'Kohlenhydrate (g)')}${num('fat', 'Fett (g)')}</div>
-      <div class="grid2">${num('satFat', 'davon gesättigte (g)')}${num('sugar', 'davon Zucker (g)')}${num('fiber', 'Ballaststoffe (g)')}${num('salt', 'Salz (g)')}</div>
+      <div class="ntable form">
+        ${LABEL_ROWS.map(([k, label, unit, sub]) => `<label class="nrow${sub ? ' sub' : ''}"><span>${label}</span><input class="input" inputmode="decimal" data-mf="${k}" value="${esc(f[k])}" placeholder="0"><em>${unit}</em></label>`).join('')}
+      </div>
       <div class="field"><label>Zucker-Einordnung (WHO)</label>
         <div class="seg" id="seg">${segButtons(f.sugarClass)}</div>
       </div>
