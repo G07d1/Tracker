@@ -256,3 +256,6 @@ input { font-size: 16px; } /* verhindert Zoom auf iPhone */
 .ntable.form .nrow { padding: 5px 8px 5px 12px; }
 .ntable.form .input { width: 96px; flex: none; padding: 8px 10px; text-align: right; }
 .ntable.form em { font-style: normal; color: var(--muted); width: 30px; font-size: 14px; }
+
+.prep { display: flex; align-items: center; gap: 8px; margin: 4px 0 6px; font-size: 14px; color: var(--muted); }
+.prep .input { width: 76px; flex: none; padding: 8px 10px; text-align: right; }

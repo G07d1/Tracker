@@ -989,7 +989,13 @@ SHEETS.manual = (sh) => {
       <div class="field"><label>Name</label><input class="input" data-mf="name" value="${esc(f.name)}" autocapitalize="sentences"></div>
       <div class="field"><label>Marke (optional)</label><input class="input" data-mf="brand" value="${esc(f.brand)}"></div>
       ${sh.base.barcode ? `<div class="hint" style="padding-top:0">Barcode ${esc(sh.base.barcode)}</div>` : ''}
-      <div class="sec">Nährwerte je 100 g</div>
+      <label class="hint" style="display:flex;gap:8px;align-items:center;padding-bottom:4px"><input type="checkbox" id="prep" ${f.prep ? 'checked' : ''} style="width:20px;height:20px"> Werte auf der Packung gelten zubereitet (z. B. Brühe)</label>
+      ${f.prep ? `<div class="prep">
+        <input class="input" inputmode="decimal" data-mf="prepG" value="${esc(f.prepG || '')}" placeholder="20"><span>g Pulver für</span>
+        <input class="input" inputmode="decimal" data-mf="prepMl" value="${esc(f.prepMl || '')}" placeholder="1000"><span>ml</span>
+      </div>
+      <div class="hint" id="prep-hint" style="padding-top:0">${prepHint(f)}</div>` : ''}
+      <div class="sec">Nährwerte je 100 ${f.prep ? 'ml zubereitet (wie auf der Packung)' : 'g'}</div>
       <div class="ntable form">
         ${LABEL_ROWS.map(([k, label, unit, sub]) => `<label class="nrow${sub ? ' sub' : ''}"><span>${label}</span><input class="input" inputmode="decimal" data-mf="${k}" value="${esc(f[k])}" placeholder="0"><em>${unit}</em></label>`).join('')}
       </div>
@@ -1001,16 +1007,29 @@ SHEETS.manual = (sh) => {
     after: () => {
       document.querySelectorAll('[data-mf]').forEach((inp) => inp.addEventListener('input', () => {
         f[inp.dataset.mf] = inp.value;
+        if ((inp.dataset.mf === 'prepG' || inp.dataset.mf === 'prepMl') && $('#prep-hint')) $('#prep-hint').innerHTML = prepHint(f);
         if (inp.dataset.mf === 'name' && !sh.sugarTouched) {
           f.sugarClass = suggestSugarClass(inp.value);
           $('#seg').innerHTML = segButtons(f.sugarClass);
         }
       }));
+      $('#prep').addEventListener('change', (ev) => { f.prep = ev.target.checked; renderSheet(); });
       const cb = $('#savedb');
       if (cb) cb.addEventListener('change', () => { sh.saveDb = cb.checked; });
     },
   };
 };
+// "zubereitet": Packungswerte je 100 ml -> je 100 g Pulver (nur wenn außer Pulver nur Wasser dazukommt)
+function prepFactor(f) {
+  const g = parseNum(f.prepG || ''); const ml = parseNum(f.prepMl || '');
+  return g > 0 && ml > 0 ? ml / g : null;
+}
+function prepHint(f) {
+  const x = prepFactor(f);
+  return x ? `Gespeichert wird je 100 g Pulver (Werte × ${nf2.format(x)}). Danach trägst du einfach die Gramm Pulver ein.`
+    : 'Wie viel Pulver kommt auf wie viel ml? Steht meist bei der Zubereitung.';
+}
+
 function segButtons(cur) {
   return ['f', 'n', 'g'].map((c) => `<button class="${c} ${cur === c ? 'on' : ''}" data-a="seg" data-v="${c}">${SUGAR[c].label}</button>`).join('');
 }
@@ -1023,6 +1042,11 @@ async function manualOk(sh) {
     const v = parseNum(f[k] || '');
     if ((f[k] || '').trim() !== '' && (!Number.isFinite(v) || v < 0)) { showError('Bitte nur Zahlen bei den Nährwerten.'); return; }
     vals[k] = Number.isFinite(v) ? v : 0;
+  }
+  if (f.prep) {
+    const x = prepFactor(f);
+    if (!x) { showError('Bitte Pulver (g) und Menge zubereitet (ml) eintragen.'); return; }
+    for (const k in vals) vals[k] = k === 'kcal' ? r1(vals[k] * x) : r2(vals[k] * x);
   }
   const item = {
     id: sh.base.id || null, name: f.name.trim(), brand: f.brand.trim(), barcode: sh.base.barcode || '',
