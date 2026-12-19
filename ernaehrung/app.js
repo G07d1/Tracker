@@ -862,7 +862,12 @@ SHEETS.amount = (sh) => {
         $('#amount-ok').disabled = !(numOr0(sh.grams) > 0);
       });
       g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && numOr0(sh.grams) > 0) { ev.preventDefault(); amountOk(sh); } });
-      setTimeout(() => { g.focus(); if (g.value) g.select(); }, 60);
+      // markieren erst, wenn das Fenster fertig hereingefahren ist (sonst bleiben die iOS-Anfasser an der alten Stelle hängen)
+      setTimeout(() => g.focus(), 60);
+      const sheetEl = g.closest('.sheet');
+      const sel = () => { if (g.value && document.activeElement === g) g.select(); };
+      if (sheetEl) sheetEl.addEventListener('animationend', sel, { once: true });
+      setTimeout(sel, 300);
     },
   };
 };
