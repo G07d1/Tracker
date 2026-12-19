@@ -442,11 +442,17 @@ function closeAllSheets() {
 }
 function topSheet() { return sheets[sheets.length - 1]; }
 
+let lastSheet = null;
 function renderSheet() {
   const root = $('#sheet-root');
   const sh = topSheet();
   if (!sh) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
   document.body.style.overflow = 'hidden';
+  // gleiches Fenster neu aufgebaut (z. B. Zutat verschoben): Scrollposition behalten, ohne neue Einblend-Animation
+  const oldBody = root.querySelector('.sheet-body');
+  const same = oldBody && lastSheet === sh;
+  const keepScroll = same ? oldBody.scrollTop : 0;
+  lastSheet = sh;
   const view = SHEETS[sh.type](sh);
   const canBack = sheets.length > 1;
   root.innerHTML = `
@@ -459,6 +465,11 @@ function renderSheet() {
       </div>
       <div class="sheet-body">${view.html}</div>
     </div>`;
+  if (same) {
+    root.querySelector('.sheet').style.animation = 'none';
+    root.querySelector('.sheet-bg').style.animation = 'none';
+    root.querySelector('.sheet-body').scrollTop = keepScroll;
+  }
   if (view.after) view.after(sh);
 }
 
