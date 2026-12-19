@@ -342,12 +342,14 @@ function trackerView() {
 const REC_CATS = [
   ['kochen', 'Kochen', [['warm', 'warm'], ['kalt', 'kalt']]],
   ['backen', 'Backen', [['kuchen', 'Kuchen'], ['plaetzchen', 'Plätzchen']]],
+  ['salat', 'Salat', []],
 ];
 const REC_FILTER_KEY = 'et_rec_filter';
 function catLabel(id) {
   const [m, u] = String(id || '').split('-');
   const main = REC_CATS.find((c) => c[0] === m);
   const sub = main && main[2].find((x) => x[0] === u);
+  if (main && !main[2].length) return main[1];
   return main && sub ? `${main[1]} · ${sub[1]}` : '';
 }
 function getRecFilter() {
@@ -367,7 +369,7 @@ function recipesView() {
   return `
     <input class="input rec-q" id="rec-q" type="search" placeholder="Rezept suchen …" value="${esc(S.recQ || '')}" autocomplete="off">
     <div class="chips">${chip('rec-main', '', 'Alle', !main)}${REC_CATS.map((c) => chip('rec-main', c[0], c[1], main && main[0] === c[0])).join('')}</div>
-    ${main ? `<div class="chips sub">${chip('rec-sub', '', 'Alle', !f.sub)}${main[2].map((x) => chip('rec-sub', x[0], x[1], f.sub === x[0])).join('')}</div>` : ''}
+    ${main && main[2].length ? `<div class="chips sub">${chip('rec-sub', '', 'Alle', !f.sub)}${main[2].map((x) => chip('rec-sub', x[0], x[1], f.sub === x[0])).join('')}</div>` : ''}
     <div id="rec-list">${recipeList()}</div>`;
 }
 
@@ -1161,6 +1163,8 @@ async function manualOk(sh) {
 // neues Rezept: vorausgewählt, was in der Liste gerade gefiltert ist
 function newRecipeCategory() {
   const f = getRecFilter();
+  const main = REC_CATS.find((c) => c[0] === f.main);
+  if (main && !main[2].length) return main[0];
   return f.main && f.sub ? `${f.main}-${f.sub}` : '';
 }
 
@@ -1189,7 +1193,7 @@ SHEETS.recipe = (sh) => {
       <div class="field"><label>Name</label><input class="input" id="rname" value="${esc(d.name)}" placeholder="z. B. Chili con Carne" autocapitalize="sentences"></div>
       <div class="field"><label>Kategorie</label><select class="input" id="rcat">
         <option value="">ohne Kategorie</option>
-        ${REC_CATS.map((c) => c[2].map((x) => `<option value="${c[0]}-${x[0]}" ${d.category === `${c[0]}-${x[0]}` ? 'selected' : ''}>${c[1]} · ${x[1]}</option>`).join('')).join('')}
+        ${REC_CATS.map((c) => !c[2].length ? `<option value="${c[0]}" ${d.category === c[0] ? 'selected' : ''}>${c[1]}</option>` : c[2].map((x) => `<option value="${c[0]}-${x[0]}" ${d.category === `${c[0]}-${x[0]}` ? 'selected' : ''}>${c[1]} · ${x[1]}</option>`).join('')).join('')}
       </select></div>
       <div class="sec">Zutaten (roh)</div>
       ${d.ingredients.length ? `<div class="list">${d.ingredients.map((i, idx) => `
