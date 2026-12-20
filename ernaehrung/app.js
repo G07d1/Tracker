@@ -1146,6 +1146,19 @@ SHEETS.manual = (sh) => {
           $('#seg').innerHTML = segButtons(f.sugarClass);
         }
       }));
+      // Nährwert-Felder: steht 0 drin -> leeren, sonst markieren, damit die erste Taste ersetzt (leer = 0)
+      document.querySelectorAll('.ntable.form [data-mf]').forEach((inp) => {
+        let fresh = false;
+        const selAll = () => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) { inp.select(); } };
+        inp.addEventListener('focus', () => {
+          if (inp.value.trim() !== '' && parseNum(inp.value) === 0) { inp.value = ''; f[inp.dataset.mf] = ''; return; }
+          fresh = true;
+          setTimeout(selAll, 0);
+        });
+        // Tippen setzt den Cursor nach dem Fokus neu -> beim ersten Klick nochmal alles markieren
+        inp.addEventListener('click', () => { if (fresh) { fresh = false; selAll(); } });
+        inp.addEventListener('blur', () => { fresh = false; });
+      });
       $('#prep').addEventListener('change', (ev) => { f.prep = ev.target.checked; renderSheet(); });
       const cb = $('#savedb');
       if (cb) cb.addEventListener('change', () => { sh.saveDb = cb.checked; });
