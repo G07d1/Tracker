@@ -359,7 +359,7 @@ function trackerView() {
 
 // Rezept-Kategorien: Hauptkategorie -> Unterkategorien (id "haupt-unter")
 const REC_CATS = [
-  ['kochen', 'Kochen', [['warm', 'warm'], ['kalt', 'kalt']]],
+  ['kochen', 'Kochen', [['warm', 'warm'], ['kalt', 'kalt'], ['thermomix', 'Thermomix']]],
   ['backen', 'Backen', [['kuchen', 'Kuchen'], ['plaetzchen', 'Plätzchen']]],
   ['salat', 'Salat', []],
   ['drinks', 'Drinks', [['shakes', 'Shakes']]],
