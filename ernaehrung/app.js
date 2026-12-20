@@ -412,7 +412,7 @@ function recipeList() {
       <button class="card recipe" data-a="recipe-open" data-id="${r.id}">
         <div class="rn">${esc(r.name)}</div>
         <div class="rk">${cat ? `${cat} · ` : ''}${n0(per100.kcal)} kcal · ${n1(per100.protein)} g Eiweiß pro 100 g</div>
-        <div class="rest"><span>Rest im Topf</span><span>${n0(rest)} g von ${n0(cw)} g</span></div>
+        <div class="rest"><span>Rest</span><span>${n0(rest)} g von ${n0(cw)} g</span></div>
         <div class="rbar"><i style="width:${cw > 0 ? (rest / cw) * 100 : 0}%"></i></div>
       </button>`;
   }).join('');
@@ -670,8 +670,9 @@ function pickResults(sh) {
         html += `<div class="sec">Rezepte</div><div class="list">${recs.map((r, i) => {
           const { per100 } = recipeTotals(r);
           const rest = Math.max(0, r.cookedWeight - r.consumedG);
+          const sub = rest > 0.5 ? `${n0(per100.kcal)} kcal / 100 g · noch ${n0(rest)} g` : 'leer – antippen = neu zubereitet';
           return `<button class="item" data-a="pick-item" data-src="recipe" data-i="${i}">
-            <div class="main"><div class="name">${esc(r.name)}</div><div class="sub">${n0(per100.kcal)} kcal / 100 g · noch ${n0(rest)} g</div></div>
+            <div class="main"><div class="name">${esc(r.name)}</div><div class="sub">${sub}</div></div>
           </button>`;
         }).join('')}</div>`;
       }
@@ -708,8 +709,10 @@ function updatePickResults(sh) {
   if (el) el.innerHTML = pickResults(sh);
 }
 
+// Rezepte zur Auswahl: erst die mit Rest, dann die leeren (antippen = neu zubereitet)
+function recipeRest(r) { return Math.max(0, (Number(r.cookedWeight) || 0) - (Number(r.consumedG) || 0)); }
 function openRecipes() {
-  return S.recipes.filter((r) => (Number(r.cookedWeight) || 0) - (Number(r.consumedG) || 0) > 0.5);
+  return [...S.recipes.filter((r) => recipeRest(r) > 0.5), ...S.recipes.filter((r) => recipeRest(r) <= 0.5)];
 }
 
 let searchTimer;
@@ -891,6 +894,12 @@ function openAmount(parent, item) {
   // beim Tauschen einer Rezept-Zutat die bisherige Menge übernehmen
   const last = parent.mode === 'entry' ? S.lastGrams[String(item.name || '').toLowerCase()]
     : parent.replaceIdx != null ? numOr0(parent.recipeSheet.draft.ingredients[parent.replaceIdx]?.grams) : null;
+  // Rezept gerade neu zubereitet: gleich alles vorschlagen
+  if (parent.fullRecipe && item.recipeId) {
+    parent.fullRecipe = false;
+    openSheet({ type: 'amount', parent, item, grams: strNum(r1(item.rest)), fromLast: false });
+    return;
+  }
   const grams = last > 0 ? strNum(last) : '';
   openSheet({ type: 'amount', parent, item, grams, fromLast: !!grams });
 }
@@ -976,12 +985,13 @@ SHEETS.amount = (sh) => {
       <div class="picked">
         <div class="name">${esc(it.name)}</div>
         ${src ? `<div class="sub">${esc(src)}</div>` : ''}
-        ${isRecipe ? `<div class="sub">Noch ${n0(rest)} g im Topf</div>` : ''}
+        ${isRecipe ? `<div class="sub">Noch ${n0(rest)} g übrig</div>` : ''}
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
       <div class="field"><label>Menge${sh.fromLast ? ` <span style="font-weight:500">· ${sh.parent.replaceIdx != null ? 'wie bisher' : 'wie beim letzten Mal'}</span>` : ''}</label>
         <div class="gram-row"><input class="input" id="grams" inputmode="decimal" value="${esc(sh.grams)}"><span>${it.isWater ? 'ml' : 'g'}</span></div>
       </div>
+      ${isRecipe && rest > 0 ? `<button class="btn light" data-a="amount-all" style="margin:-4px 0 12px">Alles (${n0(rest)} g)</button>` : ''}
       <div class="preview" id="preview">${amountPreview(sh)}</div>
       <div id="sugar-line" style="margin:-4px 0 14px">${amountSugar(sh)}</div>
       <button class="btn" id="amount-ok" data-a="amount-ok" ${numOr0(sh.grams) > 0 ? '' : 'disabled'}>${sh.parent.mode === 'entry' ? 'Hinzufügen' : sh.parent.replaceIdx != null ? 'Zutat tauschen' : 'Zur Zutatenliste'}</button>
@@ -1236,15 +1246,17 @@ function openRecipe(r) {
 }
 
 function draftAsRecipe(d) {
-  return {
-    cookedWeight: numOr0(d.cookedWeight),
-    ingredients: d.ingredients.map((i) => ({ ...i, grams: numOr0(i.grams) })),
-  };
+  const ingredients = d.ingredients.map((i) => ({ ...i, grams: numOr0(i.grams) }));
+  return { cookedWeight: draftWeight(d), ingredients };
+}
+// Gewicht fertig: eingetragen, sonst Summe der Zutaten (Shake, Salat)
+function draftWeight(d) {
+  return numOr0(d.cookedWeight) || d.ingredients.reduce((a, i) => a + numOr0(i.grams), 0);
 }
 
 SHEETS.recipe = (sh) => {
   const d = sh.draft;
-  const rest = Math.max(0, numOr0(d.cookedWeight) - (d.reset ? 0 : d.consumedG));
+  const rest = Math.max(0, draftWeight(d) - (d.reset ? 0 : d.consumedG));
   return {
     title: d.id ? 'Rezept' : 'Neues Rezept',
     html: `
@@ -1266,12 +1278,13 @@ SHEETS.recipe = (sh) => {
           <button class="del" data-a="ing-del" data-i="${idx}" aria-label="Entfernen">×</button>
         </div>`).join('')}</div>` : '<div class="hint" style="padding-top:0">Noch keine Zutaten.</div>'}
       <button class="add-btn" data-a="ing-add">+ Zutat hinzufügen</button>
-      <div class="field" style="margin-top:16px"><label>Gewicht nach dem Kochen (g)</label>
-        <input class="input" id="cw" inputmode="decimal" value="${esc(d.cookedWeight)}" placeholder="z. B. 1450"></div>
+      <div class="field" style="margin-top:16px"><label>Gewicht fertig (g) – optional</label>
+        <input class="input" id="cw" inputmode="decimal" value="${esc(d.cookedWeight)}" placeholder="leer = Summe der Zutaten"></div>
+      <div class="hint" style="padding-top:0">Nach dem Kochen oder Backen wiegen. Bei Shake oder Salat einfach leer lassen.</div>
       <div class="sumline" id="rsum">${recipeSummary(d)}</div>
-      ${d.id ? `<div class="hint" style="padding-top:0" id="rrest">${d.reset ? 'Wird als <b>neu gekocht</b> gespeichert: voller Topf.' : `Rest im Topf: ${n0(rest)} g`}</div>` : ''}
+      ${d.id ? `<div class="hint" style="padding-top:0" id="rrest">${d.reset ? 'Wird als <b>neu zubereitet</b> gespeichert: wieder voll.' : `Rest: ${n0(rest)} g`}</div>` : ''}
       <button class="btn" data-a="recipe-save">Speichern</button>
-      ${d.id ? `<button class="btn light" data-a="recipe-reset">Neu gekocht (Topf wieder voll)</button>
+      ${d.id ? `<button class="btn light" data-a="recipe-reset">Neu zubereitet (wieder voll)</button>
       <button class="btn danger" data-a="recipe-del">Rezept löschen</button>` : ''}`,
     after: () => {
       $('#rname').addEventListener('input', (ev) => { d.name = ev.target.value; });
@@ -1287,19 +1300,20 @@ SHEETS.recipe = (sh) => {
 
 function recipeSummary(d) {
   const { totals, per100 } = recipeTotals(draftAsRecipe(d));
-  const cw = numOr0(d.cookedWeight);
   if (!d.ingredients.length) return '';
-  const head = `Roh: ${n0(totals.raw)} g · ${n0(totals.kcal)} kcal gesamt`;
-  if (!(cw > 0)) return `${head}<br><span>Kochgewicht eintragen, dann rechne ich die Werte pro 100 g aus.</span>`;
-  return `${head}<br>→ ${n0(per100.kcal)} kcal pro 100 g fertiges Gericht <span>(P ${n1(per100.protein)} · KH ${n1(per100.carbs)} · F ${n1(per100.fat)})</span>`;
+  const head = `Zutaten: ${n0(totals.raw)} g · ${n0(totals.kcal)} kcal gesamt`;
+  const own = numOr0(d.cookedWeight) > 0;
+  return `${head}<br>→ ${n0(per100.kcal)} kcal pro 100 g ${own ? 'fertig' : '(ohne Gewicht: Summe der Zutaten)'} <span>(P ${n1(per100.protein)} · KH ${n1(per100.carbs)} · F ${n1(per100.fat)})</span>`;
 }
 
 async function recipeSave(sh) {
   const d = sh.draft;
   if (!d.name.trim()) { showError('Bitte einen Namen für das Rezept eintragen.'); return; }
-  const cw = parseNum(d.cookedWeight);
-  if (!(cw > 0)) { showError('Bitte das Gewicht nach dem Kochen eintragen.'); return; }
   if (!d.ingredients.length) { showError('Bitte mindestens eine Zutat hinzufügen.'); return; }
+  const own = parseNum(d.cookedWeight);
+  if ((d.cookedWeight || '').trim() !== '' && !(own > 0)) { showError('Bitte beim Gewicht nur eine Zahl eintragen – oder leer lassen.'); return; }
+  const cw = draftWeight(d);
+  if (!(cw > 0)) { showError('Bitte bei den Zutaten Gramm eintragen.'); return; }
   const ingredients = d.ingredients.map((i) => ({
     name: i.name, grams: numOr0(i.grams), kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, sugar: i.sugar, fiber: i.fiber || 0, satFat: i.satFat || 0, salt: i.salt || 0, sugarClass: i.sugarClass,
   }));
@@ -1437,9 +1451,18 @@ document.addEventListener('click', async (ev) => {
       const i = Number(el.dataset.i);
       let item;
       if (el.dataset.src === 'recipe') {
-        const r = openRecipes()[i];
+        let r = openRecipes()[i];
+        if (recipeRest(r) <= 0.5) {
+          // leer -> neu zubereitet (wieder voll), dann gleich "Alles" vorschlagen
+          const saved = await guarded(() => api('recipe_save', { id: r.id, name: r.name, category: r.category || '', ingredients: r.ingredients, cookedWeight: Number(r.cookedWeight), reset: true }));
+          if (!saved) break;
+          const idx = S.recipes.findIndex((x) => x.id === saved.id);
+          if (idx >= 0) S.recipes[idx] = saved;
+          r = saved;
+          sh.fullRecipe = true;
+        }
         const { per100, sugarClass } = recipeTotals(r);
-        item = { recipeId: r.id, name: r.name, brand: '', ...per100, sugarClass, rest: r.cookedWeight - r.consumedG };
+        item = { recipeId: r.id, name: r.name, brand: '', ...per100, sugarClass, rest: recipeRest(r) };
       } else if (el.dataset.src === 'recent') {
         const r = S.recent[i];
         item = { id: r.foodId || null, name: r.name, brand: '', kcal: Number(r.kcal), protein: Number(r.protein), carbs: Number(r.carbs), fat: Number(r.fat), sugar: Number(r.sugar), fiber: Number(r.fiber) || 0, satFat: Number(r.satFat) || 0, salt: Number(r.salt) || 0, freeSugar: r.freeSugar, sugarClass: r.sugarClass, isWater: !!r.isWater, source: 'recent' };
@@ -1493,10 +1516,15 @@ document.addEventListener('click', async (ev) => {
       renderSheet();
       break;
     case 'recipe-save': recipeSave(sh); break;
+    case 'amount-all':
+      sh.grams = strNum(r1(Math.max(0, sh.item.rest)));
+      sh.fromLast = false;
+      renderSheet();
+      break;
     case 'recipe-reset': {
-      const v = prompt('Neues Gewicht nach dem Kochen (g):', sh.draft.cookedWeight);
+      const v = prompt('Gewicht fertig (g) – leer = Summe der Zutaten:', sh.draft.cookedWeight);
       if (v === null) break;
-      if (!(parseNum(v) > 0)) { showError('Bitte ein Gewicht in Gramm eintragen.'); break; }
+      if (v.trim() !== '' && !(parseNum(v) > 0)) { showError('Bitte ein Gewicht in Gramm eintragen – oder leer lassen.'); break; }
       sh.draft.cookedWeight = v.trim();
       sh.draft.reset = true;
       renderSheet();
