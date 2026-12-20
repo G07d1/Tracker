@@ -362,6 +362,7 @@ const REC_CATS = [
   ['kochen', 'Kochen', [['warm', 'warm'], ['kalt', 'kalt']]],
   ['backen', 'Backen', [['kuchen', 'Kuchen'], ['plaetzchen', 'Plätzchen']]],
   ['salat', 'Salat', []],
+  ['drinks', 'Drinks', [['shakes', 'Shakes']]],
 ];
 const REC_FILTER_KEY = 'et_rec_filter';
 function catLabel(id) {
