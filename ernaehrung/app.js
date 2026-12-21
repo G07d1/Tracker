@@ -5,7 +5,7 @@ const SB_URL = 'https://reithvwizkydktydpwni.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w';
 const OFF = 'https://world.openfoodfacts.org';
 const OFF_SEARCH = 'https://search.openfoodfacts.org';
-const SCANNER_JS = 'vendor/html5-qrcode.min.js'; // html5-qrcode 2.3.8, lokal (Apache-2.0)
+const DETECTOR_JS = 'vendor/barcode-detector.min.js?v=1'; // barcode-detector 2.3.1 + zxing-wasm 1.3.4, lokal (MIT)
 const LS_KEY = 'et_login';
 
 const SLOTS = [
@@ -393,6 +393,12 @@ function recipesView() {
     <div id="rec-list">${recipeList()}</div>`;
 }
 
+// wie et_norm in der Datenbank: ä/ae -> a, ö/oe -> o, ü/ue -> u, ß -> ss, ohne Leer-/Satzzeichen
+function normSearch(t) {
+  return String(t || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss')
+    .replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/[^a-z0-9]/g, '');
+}
+
 function recipeList() {
   const f = getRecFilter();
   const q = (S.recQ || '').trim().toLowerCase();
@@ -400,7 +406,7 @@ function recipeList() {
     const [m, u] = String(r.category || '').split('-');
     if (f.main && m !== f.main) return false;
     if (f.main && f.sub && u !== f.sub) return false;
-    return !q || r.name.toLowerCase().includes(q);
+    return !q || normSearch(r.name).includes(normSearch(q));
   });
   if (!list.length) return '<div class="hint" style="text-align:center;padding:24px 0">Keine Rezepte gefunden.</div>';
   return list.map((r) => {
@@ -772,12 +778,19 @@ async function offSearch(sh) {
   if (!q) return;
   sh.offState = 'loading';
   updatePickResults(sh);
-  const url = `${OFF_SEARCH}/search?q=${encodeURIComponent(`${q} countries:"en:germany"`)}&page_size=30&langs=de&fields=${OFF_FIELDS}`;
+  // Marken stehen dort oft ohne Umlaut -> bei Umlauten zusätzlich ohne suchen (ä -> a usw.)
+  const plain = q.replace(/[äÄ]/g, 'a').replace(/[öÖ]/g, 'o').replace(/[üÜ]/g, 'u').replace(/ß/g, 'ss');
+  const variants = plain !== q ? [q, plain] : [q];
+  const url = (v) => `${OFF_SEARCH}/search?q=${encodeURIComponent(`${v} countries:"en:germany"`)}&page_size=30&langs=de&fields=${OFF_FIELDS}`;
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(res.status);
-    const d = await res.json();
-    sh.off = (d.hits || [])
+    const results = await Promise.all(variants.map(async (v) => {
+      const res = await fetch(url(v));
+      if (!res.ok) throw new Error(res.status);
+      return (await res.json()).hits || [];
+    }));
+    const seen = new Set();
+    const hits = results.flat().filter((p) => { const k = p.code || p.product_name; if (seen.has(k)) return false; seen.add(k); return true; });
+    sh.off = hits
       .map((p) => fromOff(p))
       .filter((f) => f.name !== 'Unbekanntes Produkt')
       // Produkte ohne Nährwerte trotzdem zeigen (zum Ergänzen), aber hinten
@@ -802,11 +815,12 @@ async function offProduct(code) {
 
 let scanner = null;
 let scannerLib = null;
+// Schnelle Strichcode-Erkennung: eingebauter BarcodeDetector oder zxing-wasm als Ersatz (Safari hat keinen eingebauten)
 function loadScannerLib() {
   if (scannerLib) return scannerLib;
   scannerLib = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = SCANNER_JS;
+    s.src = DETECTOR_JS;
     s.onload = () => resolve();
     s.onerror = () => { scannerLib = null; reject(new Error('Scanner konnte nicht geladen werden.')); };
     document.head.appendChild(s);
@@ -817,16 +831,58 @@ function stopScanner() {
   const sc = scanner;
   scanner = null;
   if (!sc) return;
-  // stop() wirft sofort, wenn die Kamera (noch) nicht läuft
-  Promise.resolve().then(() => sc.stop()).catch(() => {})
-    .finally(() => { try { sc.clear(); } catch (e) { /* egal */ } });
+  sc.stopped = true;
+  clearTimeout(sc.timer);
+  if (sc.stream) sc.stream.getTracks().forEach((t) => t.stop());
+}
+
+// Eigene Scan-Schleife: Kamerabild -> mittleren Streifen ausschneiden -> erkennen, sofort das nächste Bild
+async function startScanner(sh, onCode) {
+  const sc = { stopped: false, timer: null, stream: null };
+  scanner = sc;
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    // höhere Auflösung + Dauer-Autofokus (sonst oft nur 640×480)
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] },
+  });
+  sc.stream = stream;
+  if (sc.stopped || topSheet() !== sh) { stream.getTracks().forEach((t) => t.stop()); return; }
+  const video = document.createElement('video');
+  video.setAttribute('playsinline', '');
+  video.muted = true;
+  video.srcObject = stream;
+  const box = $('#reader');
+  box.innerHTML = '';
+  box.appendChild(video);
+  box.insertAdjacentHTML('beforeend', '<div class="scan-frame"></div>');
+  await video.play();
+  const detector = new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const tick = async () => {
+    if (sc.stopped) return;
+    try {
+      const w = video.videoWidth; const h = video.videoHeight;
+      if (w && h) {
+        // Streifen in der Mitte (wie der Rahmen), max. 1280 px breit -> schnell
+        const cw = Math.round(w * 0.9); const ch = Math.round(h * 0.5);
+        const scale = Math.min(1, 1280 / cw);
+        canvas.width = Math.round(cw * scale); canvas.height = Math.round(ch * scale);
+        ctx.drawImage(video, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, canvas.width, canvas.height);
+        const found = await detector.detect(canvas);
+        if (!sc.stopped && found.length) { onCode(found[0].rawValue); return; }
+      }
+    } catch (e) { /* nächstes Bild */ }
+    if (!sc.stopped) sc.timer = setTimeout(tick, 30);
+  };
+  tick();
 }
 
 SHEETS.scan = (sh) => ({
   title: 'Barcode scannen',
   html: `
     <div id="reader"></div>
-    <div class="hint" id="scan-msg">${sh.msg ? esc(sh.msg) : 'Halte den Barcode in die Kamera.'}</div>
+    <div class="hint" id="scan-msg">${sh.msg ? esc(sh.msg) : 'Halte den Barcode in den Rahmen.'}</div>
     <div class="field"><label>Oder Nummer eintippen</label>
       <div class="searchrow"><input class="input" id="code" inputmode="numeric" pattern="[0-9]*" placeholder="z. B. 4000417025005">
       <button class="scan-btn" data-a="code-go" aria-label="Suchen" style="font-weight:700">OK</button></div>
@@ -835,27 +891,16 @@ SHEETS.scan = (sh) => ({
     try {
       await loadScannerLib();
       if (topSheet() !== sh) return;
-      const F = window.Html5QrcodeSupportedFormats;
-      scanner = new window.Html5Qrcode('reader', {
-        formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E],
-        verbose: false,
-        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-      });
       let done = false;
-      await scanner.start(
-        { facingMode: 'environment' },
-        { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(Math.min(h, w) * 0.45) }) },
-        (text) => {
-          if (done) return;
-          done = true;
-          if (navigator.vibrate) navigator.vibrate(60);
-          handleBarcode(sh, text);
-        },
-        () => {},
-      );
+      await startScanner(sh, (text) => {
+        if (done) return;
+        done = true;
+        if (navigator.vibrate) navigator.vibrate(60);
+        handleBarcode(sh, text);
+      });
       if (topSheet() !== sh) stopScanner(); // Sheet wurde inzwischen geschlossen
     } catch (e) {
-      scanner = null;
+      stopScanner();
       const m = $('#scan-msg');
       if (m) m.textContent = 'Kamera nicht verfügbar. Erlaube den Kamerazugriff in Safari oder tippe die Nummer ein.';
     }

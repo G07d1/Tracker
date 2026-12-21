@@ -14,7 +14,7 @@ alles muss am iPhone funktionieren; WHO-Zuckerklassifikation (freie Zucker / kei
 
 ## Aufbau
 - `ernaehrung/` – Ernährungstracker (Vanilla JS, ohne Build): `index.html`, `app.js`, `style.css`,
-  `vendor/html5-qrcode.min.js` (Barcode-Scanner, lokal), `health/` (Cherri-Kurzbefehl für Apple Health)
+  `vendor/barcode-detector.min.js` + `vendor/zxing_reader.wasm` (Barcode-Erkennung zxing-wasm, lokal, MIT; eigene Scan-Schleife in `app.js`), `health/` (Cherri-Kurzbefehl für Apple Health)
 - Supabase: gemeinsames Projekt, Tabellen mit Prefix `et_`; Zugriff nur über die Funktion `et_api(name, pin, action, data)`
 - Lebensmittel und Rezepte sind gemeinsam (Markus + Kerstin), Tagebuch/Wasser/Ziele pro Person
 - BLS 4.0 (Max Rubner-Institut, CC BY 4.0, Quellenangabe in den Einstellungen): 7.140 lose Lebensmittel in `et_foods` (source `bls`, `bls_code`); Grundlebensmittel mit BLS-Gegenstück sind `hidden`
