@@ -511,7 +511,7 @@ function renderSheet() {
   const canBack = sheets.length > 1;
   root.innerHTML = `
     <div class="sheet-bg" data-a="sheet-bg"></div>
-    <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet sheet-${sh.type}" role="dialog" aria-modal="true">
       <div class="sheet-head">
         ${canBack ? '<button class="back" data-a="sheet-back">‹ Zurück</button>' : `<h3>${esc(view.title)}</h3>`}
         ${canBack ? `<h3>${esc(view.title)}</h3>` : ''}
@@ -536,6 +536,8 @@ function fitSheet() {
   const kb = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
   el.style.bottom = kb > 1 ? `${kb}px` : '';
   el.style.maxHeight = kb > 1 ? `${Math.round(vv.height - 8)}px` : '';
+  // Suchfenster mit fester Höhe: bei offener Tastatur genau der Platz darüber
+  if (el.classList.contains('sheet-pick')) el.style.height = kb > 1 ? `${Math.round(vv.height - 8)}px` : '';
 }
 function revealFocused() {
   const a = document.activeElement;
@@ -666,28 +668,34 @@ function foodRow(item, idx, src) {
   </button>`;
 }
 
+function recipeRow(r, i) {
+  const { per100 } = recipeTotals(r);
+  const rest = recipeRest(r);
+  const sub = rest > 0.5 ? `${n0(per100.kcal)} kcal / 100 g · noch ${n0(rest)} g` : 'leer – antippen = neu zubereitet';
+  return `<button class="item" data-a="pick-item" data-src="recipe" data-i="${i}">
+    <div class="main"><div class="name">${esc(r.name)}</div><div class="sub">${sub}</div></div>
+  </button>`;
+}
+
 function pickResults(sh) {
   const q = sh.q.trim();
   let html = '';
   if (!q) {
     if (sh.mode === 'entry') {
       const recs = openRecipes();
-      if (recs.length) {
-        html += `<div class="sec">Rezepte</div><div class="list">${recs.map((r, i) => {
-          const { per100 } = recipeTotals(r);
-          const rest = Math.max(0, r.cookedWeight - r.consumedG);
-          const sub = rest > 0.5 ? `${n0(per100.kcal)} kcal / 100 g · noch ${n0(rest)} g` : 'leer – antippen = neu zubereitet';
-          return `<button class="item" data-a="pick-item" data-src="recipe" data-i="${i}">
-            <div class="main"><div class="name">${esc(r.name)}</div><div class="sub">${sub}</div></div>
-          </button>`;
-        }).join('')}</div>`;
-      }
+      if (recs.length) html += `<div class="sec">Rezepte</div><div class="list">${recs.map((r, i) => recipeRow(r, i)).join('')}</div>`;
     }
     if (S.recent.length) {
       html += `<div class="sec">Zuletzt verwendet</div><div class="list">${S.recent.map((f, i) => foodRow(f, i, 'recent')).join('')}</div>`;
     }
     html += `<div class="sec">Nicht dabei?</div><button class="btn light" data-a="manual">Manuell eintragen</button>`;
     return html;
+  }
+  // passende Rezepte zuerst (umlaut-tolerant)
+  if (sh.mode === 'entry') {
+    const nq = normSearch(q);
+    const recs = openRecipes().map((r, i) => [r, i]).filter(([r]) => normSearch(r.name).includes(nq));
+    if (recs.length) html += `<div class="sec">Rezepte</div><div class="list">${recs.map(([r, i]) => recipeRow(r, i)).join('')}</div>`;
   }
   if (sh.local === null) html += '<div class="hint"><span class="spin"></span>Suche …</div>';
   else if (sh.local.length) html += `<div class="sec">Eure Datenbank</div><div class="list">${sh.local.map((f, i) => foodRow(f, i, 'local')).join('')}</div>`;

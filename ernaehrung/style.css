@@ -274,3 +274,8 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .slot-head .caret { font-style: normal; color: var(--muted); font-size: 13px; display: inline-block; width: 16px; }
 .slot-closed .slot-head { margin-bottom: 0; }
 .slot-macros { color: var(--muted); font-size: 13px; margin: 2px 0 0 16px; }
+/* feste Höhen, damit beim Tippen nichts springt */
+.sheet.sheet-pick { height: 92vh; height: 92dvh; }
+#sugar-line { min-height: 26px; }
+#prep-hint { min-height: 2.8em; }
+#rec-list { min-height: 70vh; }
