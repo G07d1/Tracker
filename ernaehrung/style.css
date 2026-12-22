@@ -279,3 +279,8 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 #sugar-line { min-height: 26px; }
 #prep-hint { min-height: 2.8em; }
 #rec-list { min-height: 70vh; }
+.days.four { grid-template-columns: repeat(4, 1fr); }
+.days.four button { font-size: 14px; }
+.stats-n { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; }
+.stats-n .input { width: 72px; text-align: center; padding: 8px 6px; font-weight: 700; }
+.lim small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }

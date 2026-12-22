@@ -134,6 +134,8 @@ const S = {
   login: null, // { name, pin }
   tab: 'tracker',
   dayOffset: 0,
+  stats: false, // Ansicht "Schnitt"
+  statsData: null, // { n, from, to, rows } oder null
   today: dayKey(0),
   goals: { protein: 130, carbs: 250, fat: 70 },
   entries: [],
@@ -282,7 +284,82 @@ function toggleCollapsed(day, slot) {
   try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify({ day, slots })); } catch (e) { /* egal */ }
 }
 
+/* ----- Schnitt über die letzten n Tage (bis gestern, Tage ohne Eintrag zählen nicht) ----- */
+const STATS_KEY = 'et_stats_days';
+function getStatsDays() {
+  try { const n = parseInt(localStorage.getItem(STATS_KEY), 10); return n >= 1 && n <= 365 ? n : 7; } catch (e) { return 7; }
+}
+function dayTabs() {
+  return `<div class="days four">
+    ${[-1, 0, 1].map((o) => `<button class="${!S.stats && S.dayOffset === o ? 'on' : ''}" data-a="day" data-v="${o}">${['Gestern', 'Heute', 'Morgen'][o + 1]}</button>`).join('')}
+    <button class="${S.stats ? 'on' : ''}" data-a="stats">Schnitt</button>
+  </div>`;
+}
+function statsView() {
+  return `${dayTabs()}
+    <div class="card">
+      <label class="stats-n">Schnitt der letzten <input class="input" id="stats-n" inputmode="numeric" pattern="[0-9]*" value="${getStatsDays()}" maxlength="3"> Tage</label>
+      <div id="stats-body">${statsBody()}</div>
+    </div>`;
+}
+let statsTimer;
+async function loadStats(n) {
+  const to = dayKey(-1);
+  const from = dayKey(-n);
+  S.statsData = { n, from, to, rows: null };
+  const body = $('#stats-body');
+  if (body) body.innerHTML = statsBody();
+  const rows = await guarded(() => api('stats', { from, to }));
+  if (!S.statsData || S.statsData.n !== n) return; // inzwischen andere Zahl
+  S.statsData.rows = rows || [];
+  const b2 = $('#stats-body');
+  if (b2) b2.innerHTML = statsBody();
+}
+const tage = (c) => (c === 1 ? '1 Tag' : `${c} Tagen`);
+function statsBody() {
+  const st = S.statsData;
+  if (!st || st.rows === null) return '<div class="hint"><span class="spin"></span>Lade …</div>';
+  const rows = st.rows;
+  const k = rows.length;
+  const fmt = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+  if (!k) return `<div class="hint">Keine Einträge zwischen ${fmt(st.from)} und ${fmt(st.to)}.</div>`;
+  const avg = (key) => rows.reduce((a, r) => a + (Number(r[key]) || 0), 0) / k;
+  const goal = kcalGoal(S.goals);
+  const kc = avg('kcal');
+  const inGoal = rows.filter((r) => Math.abs(Number(r.kcal) - goal) <= goal * 0.1).length;
+  const pct = (v, g) => Math.min(100, g > 0 ? (v / g) * 100 : 0);
+  const macro = (key, label, color) => `
+    <div class="macro">
+      <div class="lbl">Ø ${label}</div>
+      <div class="val">${n0(avg(key))} <span>/ ${n0(S.goals[key])} g</span></div>
+      <div class="mbar"><i style="width:${pct(avg(key), S.goals[key])}%;background:${color}"></i></div>
+    </div>`;
+  const satMax = (goal * 0.1) / 9; const sugMax = (goal * 0.1) / 4;
+  const count = (key, max, atLeast) => rows.filter((r) => (atLeast ? Number(r[key]) >= max : Number(r[key]) > max)).length;
+  const lim = (label, key, max, atLeast) => {
+    const v = avg(key); const ok = atLeast ? v >= max : v <= max; const c = count(key, max, atLeast);
+    return `<div class="lim ${ok ? 'ok' : 'bad'}"><span>Ø ${label}</span><b>${n1(v)}</b> / ${n0(max)} g<small>an ${tage(c)} ${atLeast ? 'erreicht' : 'drüber'}</small></div>`;
+  };
+  return `
+    <div class="hint" style="padding-top:2px">Ø aus ${k} von ${tage(st.n)} · ${fmt(st.from)}–${fmt(st.to)}</div>
+    <div class="left">${n0(kc)} <small>kcal Ø pro Tag</small></div>
+    <div class="eaten">Ziel ${n0(goal)} kcal · an ${inGoal} von ${tage(k)} im Ziel (±10 %)</div>
+    <div class="kbar ${kc > goal * 1.1 ? 'over' : ''}"><i style="width:${pct(kc, goal)}%"></i></div>
+    <div class="macros">
+      ${macro('fat', 'Fett', 'var(--fat)')}
+      ${macro('carbs', 'Kohlenh.', 'var(--carbs)')}
+      ${macro('protein', 'Eiweiß', 'var(--protein)')}
+    </div>
+    <div class="limits">
+      ${lim('Ges. Fett', 'satFat', satMax, false)}
+      ${lim('Freie Zucker', 'freeSugar', sugMax, false)}
+      ${lim('Ballaststoffe', 'fiber', LIMITS.fiber, true)}
+      ${lim('Salz', 'salt', LIMITS.salt, false)}
+    </div>`;
+}
+
 function trackerView() {
+  if (S.stats) return statsView();
   const day = dayKey(S.dayOffset);
   const list = dayEntries(day);
   const sum = { kcal: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sat_fat: 0, salt: 0 };
@@ -328,9 +405,7 @@ function trackerView() {
   }).join('');
 
   return `
-    <div class="days">
-      ${[-1, 0, 1].map((o) => `<button class="${S.dayOffset === o ? 'on' : ''}" data-a="day" data-v="${o}">${['Gestern', 'Heute', 'Morgen'][o + 1]}</button>`).join('')}
-    </div>
+    ${dayTabs()}
     <div class="card">
       <div class="left ${over ? 'over' : ''}">${n0(Math.abs(left))} <small>kcal ${over ? 'über' : 'übrig'}</small></div>
       <div class="eaten">${n0(sum.kcal)} von ${n0(goal)} kcal gegessen</div>
@@ -425,6 +500,16 @@ function recipeList() {
 }
 
 document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'stats-n') {
+    const n = parseInt(ev.target.value, 10);
+    clearTimeout(statsTimer);
+    if (!(n >= 1)) return; // leer oder 0: warten, bis eine gültige Zahl dasteht
+    if (n > 365) ev.target.value = '365';
+    const v = parseInt(ev.target.value, 10);
+    try { localStorage.setItem(STATS_KEY, String(v)); } catch (e) { /* egal */ }
+    statsTimer = setTimeout(() => loadStats(v), 500);
+    return;
+  }
   if (ev.target.id !== 'rec-q') return;
   S.recQ = ev.target.value;
   const l = $('#rec-list');
@@ -1391,7 +1476,8 @@ document.addEventListener('click', async (ev) => {
   switch (a) {
     case 'err-close': S.error = ''; renderError(); break;
     case 'tab': S.tab = el.dataset.v; render(); window.scrollTo(0, 0); break;
-    case 'day': S.dayOffset = Number(el.dataset.v); render(); break;
+    case 'day': S.stats = false; S.dayOffset = Number(el.dataset.v); render(); break;
+    case 'stats': S.stats = true; render(); loadStats(getStatsDays()); break;
 
     case 'water': {
       const day = dayKey(S.dayOffset);
@@ -1620,3 +1706,16 @@ setInterval(checkDay, 60 * 1000);
   if (S.login) start();
   else render();
 })();
+
+// Schnitt-Feld: beim Antippen ganze Zahl markieren, damit die erste Taste ersetzt
+let statsFresh = false;
+document.addEventListener('focusin', (ev) => {
+  if (ev.target.id !== 'stats-n') return;
+  statsFresh = true;
+  setTimeout(() => { try { ev.target.setSelectionRange(0, ev.target.value.length); } catch (e) { /* egal */ } }, 0);
+});
+document.addEventListener('click', (ev) => {
+  if (ev.target.id !== 'stats-n' || !statsFresh) return;
+  statsFresh = false;
+  try { ev.target.setSelectionRange(0, ev.target.value.length); } catch (e) { /* egal */ }
+});
