@@ -306,19 +306,20 @@ let statsTimer;
 async function loadStats(n) {
   const to = dayKey(-1);
   const from = dayKey(-n);
-  S.statsData = { n, from, to, rows: null };
+  S.statsData = { n, from, to, rows: undefined };
   const body = $('#stats-body');
   if (body) body.innerHTML = statsBody();
   const rows = await guarded(() => api('stats', { from, to }));
   if (!S.statsData || S.statsData.n !== n) return; // inzwischen andere Zahl
-  S.statsData.rows = rows || [];
+  S.statsData.rows = rows === undefined ? null : (rows || []); // null = Fehler
   const b2 = $('#stats-body');
   if (b2) b2.innerHTML = statsBody();
 }
 const tage = (c) => (c === 1 ? '1 Tag' : `${c} Tagen`);
 function statsBody() {
   const st = S.statsData;
-  if (!st || st.rows === null) return '<div class="hint"><span class="spin"></span>Lade …</div>';
+  if (!st || st.rows === undefined) return '<div class="hint"><span class="spin"></span>Lade …</div>';
+  if (st.rows === null) return '<div class="hint">Konnte nicht geladen werden. Tipp oben auf „Schnitt“, um es nochmal zu versuchen.</div>';
   const rows = st.rows;
   const k = rows.length;
   const fmt = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
