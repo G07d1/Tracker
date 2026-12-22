@@ -356,6 +356,72 @@ function statsBody() {
       ${lim('Freie Zucker', 'freeSugar', sugMax, false)}
       ${lim('Ballaststoffe', 'fiber', LIMITS.fiber, true)}
       ${lim('Salz', 'salt', LIMITS.salt, false)}
+    </div>
+    ${statsChart(st, goal, satMax, sugMax)}`;
+}
+
+/* ----- Diagramm zum Schnitt: Säule pro Tag, ab 30 Tagen pro Woche ----- */
+const STATS_METRIC_KEY = 'et_stats_metric';
+const STATS_METRICS = [
+  ['kcal', 'kcal', 'kcal'], ['protein', 'Eiweiß', 'g'], ['fat', 'Fett', 'g'], ['carbs', 'KH', 'g'],
+  ['satFat', 'Ges. Fett', 'g'], ['freeSugar', 'Freie Zucker', 'g'], ['fiber', 'Ballaststoffe', 'g'], ['salt', 'Salz', 'g'],
+];
+function getStatsMetric() {
+  try { const m = localStorage.getItem(STATS_METRIC_KEY); return STATS_METRICS.some((x) => x[0] === m) ? m : 'kcal'; } catch (e) { return 'kcal'; }
+}
+// Tage von..bis als Liste (YYYY-MM-DD), mittags gerechnet wegen Zeitumstellung
+function dayRange(from, to) {
+  const out = []; const d = new Date(`${from}T12:00:00`); const end = new Date(`${to}T12:00:00`);
+  while (d <= end) { out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); d.setDate(d.getDate() + 1); }
+  return out;
+}
+function statsSeries(st, key) {
+  const byDay = new Map(st.rows.map((r) => [String(r.day).slice(0, 10), Number(r[key]) || 0]));
+  const days = dayRange(st.from, st.to);
+  const fmt = (d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+  if (st.n <= 30) return { weekly: false, bars: days.map((d) => ({ label: fmt(d), v: byDay.has(d) ? byDay.get(d) : null })) };
+  // pro Woche (Mo–So): Schnitt der Tage mit Einträgen
+  const bars = []; let cur = null;
+  for (const d of days) {
+    const wd = (new Date(`${d}T12:00:00`).getDay() + 6) % 7; // 0 = Montag
+    if (!cur || wd === 0) { cur = { start: d, end: d, sum: 0, k: 0 }; bars.push(cur); }
+    cur.end = d;
+    if (byDay.has(d)) { cur.sum += byDay.get(d); cur.k += 1; }
+  }
+  return { weekly: true, bars: bars.map((w) => ({ label: `${fmt(w.start)}–${fmt(w.end)}`, v: w.k ? w.sum / w.k : null, k: w.k })) };
+}
+function statsChart(st, goal, satMax, sugMax) {
+  const key = getStatsMetric();
+  const [, label, unit] = STATS_METRICS.find((x) => x[0] === key);
+  const target = { kcal: goal, protein: S.goals.protein, fat: S.goals.fat, carbs: S.goals.carbs, satFat: satMax, freeSugar: sugMax, fiber: LIMITS.fiber, salt: LIMITS.salt }[key];
+  const band = ['kcal', 'protein', 'fat', 'carbs'].includes(key); // Ziel ±10 %
+  const atLeast = key === 'fiber';
+  const { weekly, bars } = statsSeries(st, key);
+  const cls = (v) => {
+    if (band) return Math.abs(v - target) <= target * 0.1 ? 'ok' : v > target ? 'bad' : 'low';
+    return (atLeast ? v >= target : v <= target) ? 'ok' : 'bad';
+  };
+  const W = 320; const H = 150; const top = 8; const bottom = 4;
+  const max = Math.max(target * (band ? 1.25 : 1.4), ...bars.map((b) => b.v || 0)) || 1;
+  const y = (v) => top + (H - top - bottom) * (1 - v / max);
+  const n = bars.length; const slot = W / n; const bw = Math.max(1, slot * 0.7);
+  const fmtV = (v) => (unit === 'kcal' || v >= 100 ? n0(v) : n1(v));
+  S.statsBars = bars.map((b) => `${b.label}${weekly ? ' (Ø Woche)' : ''} · ${b.v == null ? 'kein Eintrag' : `${fmtV(b.v)} ${unit}${weekly && b.k ? ` · ${b.k} Tage` : ''}`}`);
+  const rects = bars.map((b, i) => {
+    const x = i * slot + (slot - bw) / 2;
+    const vis = b.v == null ? '' : `<rect class="bar ${cls(b.v)}" x="${x.toFixed(1)}" y="${y(b.v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(y(0) - y(b.v)).toFixed(1)}" rx="${Math.min(3, bw / 3).toFixed(1)}"/>`;
+    return `${vis}<rect class="hit" data-a="stats-bar" data-i="${i}" x="${(i * slot).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H}"/>`;
+  }).join('');
+  const bandRect = band ? `<rect class="band" x="0" y="${y(target * 1.1).toFixed(1)}" width="${W}" height="${(y(target * 0.9) - y(target * 1.1)).toFixed(1)}"/>` : '';
+  return `
+    <div class="chart-wrap">
+      <div class="chips">${STATS_METRICS.map(([k, l]) => `<button class="${k === key ? 'on' : ''}" data-a="stats-metric" data-v="${k}">${l}</button>`).join('')}</div>
+      <div class="hint" id="stats-tip" style="padding:0 0 6px">${weekly ? 'Pro Woche (Ø der Tage mit Einträgen)' : 'Pro Tag'} · Linie = ${band ? 'Ziel (Band ±10 %)' : atLeast ? 'Mindestmenge' : 'Grenze'} ${fmtV(target)} ${unit} · Säule antippen</div>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)} ${weekly ? 'pro Woche' : 'pro Tag'}">
+        ${bandRect}${rects}
+        <line class="goal" x1="0" x2="${W}" y1="${y(target).toFixed(1)}" y2="${y(target).toFixed(1)}"/>
+      </svg>
+      <div class="chart-x"><span>${bars[0].label.split('–')[0]}</span><span>${bars[n - 1].label.split('–').pop()}</span></div>
     </div>`;
 }
 
@@ -1479,6 +1545,21 @@ document.addEventListener('click', async (ev) => {
     case 'tab': S.tab = el.dataset.v; render(); window.scrollTo(0, 0); break;
     case 'day': S.stats = false; S.dayOffset = Number(el.dataset.v); render(); break;
     case 'stats': S.stats = true; render(); loadStats(getStatsDays()); break;
+    case 'stats-metric': {
+      try { localStorage.setItem(STATS_METRIC_KEY, el.dataset.v); } catch (e) { /* egal */ }
+      const body = $('#stats-body');
+      const x = body ? body.querySelector('.chips') : null; const sl = x ? x.scrollLeft : 0;
+      if (body) body.innerHTML = statsBody();
+      const x2 = body ? body.querySelector('.chips') : null; if (x2) x2.scrollLeft = sl;
+      break;
+    }
+    case 'stats-bar': {
+      const tip = $('#stats-tip');
+      if (tip && S.statsBars) tip.textContent = S.statsBars[Number(el.dataset.i)];
+      document.querySelectorAll('.chart .hit.sel').forEach((r) => r.classList.remove('sel'));
+      el.classList.add('sel');
+      break;
+    }
 
     case 'water': {
       const day = dayKey(S.dayOffset);

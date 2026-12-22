@@ -284,3 +284,14 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .stats-n { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; }
 .stats-n .input { width: 72px; text-align: center; padding: 8px 6px; font-weight: 700; }
 .lim small { display: block; font-size: 12px; color: var(--muted); font-weight: 500; }
+/* Diagramm im Schnitt */
+.chart-wrap { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.chart { width: 100%; height: 150px; display: block; }
+.chart .bar.ok { fill: var(--green); }
+.chart .bar.bad { fill: var(--red); }
+.chart .bar.low { fill: var(--muted); opacity: .55; }
+.chart .band { fill: var(--green); opacity: .12; }
+.chart .goal { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; opacity: .7; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .hit.sel { fill: var(--ink); opacity: .08; }
+.chart-x { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
