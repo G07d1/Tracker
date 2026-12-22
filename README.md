@@ -2,7 +2,7 @@
 
 Persönliche Tracker-Apps (Web-Apps fürs iPhone, GitHub Pages + Supabase).
 
-- `ernaehrung/` – Yazi-No, schlanker Ernährungstracker: Gestern/Heute/Morgen, Makros, Wasser,
+- `ernaehrung/` – Yazino, schlanker Ernährungstracker: Gestern/Heute/Morgen, Makros, Wasser,
   gemeinsame Lebensmittel-Datenbank (eigene Einträge, Barcode-Scan, Open Food Facts)
   und gemeinsame Rezepte mit Restbestand.
 

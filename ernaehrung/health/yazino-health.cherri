@@ -1,9 +1,9 @@
-#define name Yazi-No → Health
+#define name Yazino → Health
 #define color green
 #define glyph apple
 #include 'actions/web'
 
-// Yazi-No: Tagessummen vom Vortag nach Apple Health (nur Neues / Differenz)
+// Yazino: Tagessummen vom Vortag nach Apple Health (nur Neues / Differenz)
 @pin = "DEINE_PIN"
 @key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
 
@@ -48,7 +48,7 @@ yaziHealth("Dietary Fiber", qty(@ballast, "g"), "{@datum}")
 yaziHealth("Saturated Fat", qty(@gesfett, "g"), "{@datum}")
 yaziHealth("Sodium", qty(@natrium, "mg"), "{@datum}")
 
-// erst jetzt in Yazi-No als übertragen abhaken
+// erst jetzt in Yazino als übertragen abhaken
 jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
     "p_name": "Markus",
     "p_pin": "{@pin}",

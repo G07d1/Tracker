@@ -1,4 +1,4 @@
-# Yazi-No → Apple Health
+# Yazino → Apple Health
 
 Kurzbefehl, der die Tagessummen vom Vortag (kcal, Protein, KH, Fett, Zucker, Wasser, Ballaststoffe, gesättigte Fette, Natrium) nach Health schreibt.
 
