@@ -18,41 +18,44 @@ const schlafProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Oldest First"
 })
-const schlafListe = for probe in schlafProben {
-    const s1 = healthDetail(probe, "Start Date")
-    const s2 = healthDetail(probe, "End Date")
-    const s3 = healthDetail(probe, "Value")
+@schlafListe = []
+for probe in schlafProben {
+    const s1 = healthDetail(RepeatItem, "Start Date")
+    const s2 = healthDetail(RepeatItem, "End Date")
+    const s3 = healthDetail(RepeatItem, "Value")
     const s1t = formatDate(s1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     const s2t = formatDate(s2, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    text("{s1t}|{s2t}|{s3}")
+    @schlafListe += "{s1t}|{s2t}|{s3}"
 }
-@schlaf = joinText(schlafListe, "\n")
+@schlaf = joinText(@schlafListe, "\n")
 
 // 2) HRV: Typ Herzfrequenzvariabilität, gleicher Filter
 const hrvProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Oldest First"
 })
-const hrvListe = for probe2 in hrvProben {
-    const h1 = healthDetail(probe2, "Start Date")
-    const h2 = healthDetail(probe2, "Value")
+@hrvListe = []
+for probe2 in hrvProben {
+    const h1 = healthDetail(RepeatItem, "Start Date")
+    const h2 = healthDetail(RepeatItem, "Value")
     const h1t = formatDate(h1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    text("{h1t}|{h2}")
+    @hrvListe += "{h1t}|{h2}"
 }
-@hrv = joinText(hrvListe, "\n")
+@hrv = joinText(@hrvListe, "\n")
 
 // 3) Ruhepuls: Typ Ruheherzfrequenz, gleicher Filter
 const rhrProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Oldest First"
 })
-const rhrListe = for probe3 in rhrProben {
-    const r1 = healthDetail(probe3, "Start Date")
-    const r2 = healthDetail(probe3, "Value")
+@rhrListe = []
+for probe3 in rhrProben {
+    const r1 = healthDetail(RepeatItem, "Start Date")
+    const r2 = healthDetail(RepeatItem, "Value")
     const r1t = formatDate(r1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    text("{r1t}|{r2}")
+    @rhrListe += "{r1t}|{r2}"
 }
-@rhr = joinText(rhrListe, "\n")
+@rhr = joinText(@rhrListe, "\n")
 
 // 4) an Level schicken
 @res = jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
