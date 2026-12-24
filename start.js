@@ -62,22 +62,23 @@ function render() {
   if (!S.login) { renderLogin(); return; }
   const sums = todaySums();
   const ws = S.data?.waterSizes || { glass: 250, bottle: 500 };
-  // Level: Daten kommen später über den Health-Kurzbefehl
-  const level = S.data?.level || null;
+  // Level: neuester Tag mit Health-Werten
+  const lday = S.level ? LV.latestDay(S.level, dayKey(0)) : null;
+  const level = lday ? LV.compute(S.level, lday) : null;
   app.innerHTML = `
     <div class="wrap">
       ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
       <div class="date">${esc(dateLine())}</div>
       <h1>${greeting()}, ${esc(S.login.name)}</h1>
 
-      <div class="hero">
-        <div class="row"><div class="t">Dein Level heute</div>${level ? '<div class="chev">›</div>' : ''}</div>
-        <div class="s">${level ? esc(level.text || '') : 'Kommt bald – Daten liefert der Health-Kurzbefehl'}</div>
+      <a class="hero" href="level/" style="display:block">
+        <div class="row"><div class="t">Dein Level ${!lday || lday === dayKey(0) ? 'heute' : `(Stand ${lday.slice(8, 10)}.${lday.slice(5, 7)}.)`}</div><div class="chev">›</div></div>
+        <div class="s">${esc(LV.text(level))}</div>
         <div class="ringrow">
           ${ring(level?.recovery ?? null, 'var(--rec)', 'Erholung')}
           ${ring(level?.sleep ?? null, 'var(--sleep)', 'Schlaf')}
         </div>
-      </div>
+      </a>
 
       <div class="grid">
         <a class="card tile" href="ernaehrung/">
@@ -130,7 +131,12 @@ function renderLogin() {
 async function load() {
   S.loading = true; render();
   try {
-    S.data = await api('load', { from: dayKey(0), to: dayKey(0) });
+    const [data, lv] = await Promise.all([
+      api('load', { from: dayKey(0), to: dayKey(0) }),
+      api('level_load', { from: dayKey(-31), to: dayKey(0) }).catch(() => []),
+    ]);
+    S.data = data;
+    S.level = LV.byDay(lv);
     S.error = '';
   } catch (e) {
     if (/PIN falsch/.test(e.message)) { try { localStorage.removeItem(LS_KEY); } catch (x) { /* egal */ } S.login = null; }

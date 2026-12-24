@@ -1,0 +1,20 @@
+.back { display: inline-block; color: var(--muted); font-size: 14px; font-weight: 600; padding: 4px 0; margin-bottom: 2px; }
+.card + .card { margin-top: 12px; }
+.sec { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 10px; }
+.kv { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+.kv:last-child { border: 0; }
+.kv b { font-size: 17px; }
+.kv small { color: var(--muted); font-size: 13px; margin-left: 6px; font-weight: 500; }
+.stages { display: flex; height: 12px; border-radius: 8px; overflow: hidden; margin: 6px 0 8px; background: var(--soft); }
+.stages i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+.legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; background: var(--c); }
+.hist { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; align-items: end; height: 90px; margin-top: 6px; }
+.hist div { display: flex; flex-direction: column; justify-content: end; height: 100%; }
+.hist i { display: block; border-radius: 4px 4px 2px 2px; min-height: 3px; }
+.hist .none { background: var(--soft); height: 3px; }
+.histx { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.step { display: flex; align-items: center; gap: 10px; }
+.step button { width: 38px; height: 38px; border-radius: 12px; background: var(--soft); font-size: 20px; font-weight: 700; }
+.step b { min-width: 70px; text-align: center; font-size: 17px; }
+.note { color: var(--muted); font-size: 13px; line-height: 1.45; }
