@@ -1,0 +1,71 @@
+#define name Health → Level
+#define color blue
+#define glyph heart
+#include 'actions/web'
+#include 'actions/calendar'
+#include 'actions/text'
+
+// Level: Schlaf, HRV und Ruhepuls aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
+// Nach dem Import nur noch die drei Aktionen „Health-Messwerte suchen“ einstellen (Typ + Filter), siehe kurzbefehl.md.
+@pin = "DEINE_PIN"
+@key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
+@tage = 3
+
+action 'properties.health.quantity' healthDetail(variable sample: 'WFInput', text detail: 'WFContentItemPropertyName')
+
+// 1) Schlaf: Typ Schlafanalyse, Filter Startdatum liegt in den letzten [tage] Tagen
+const schlafProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemSortProperty": "Start Date",
+    "WFContentItemSortOrder": "Oldest First"
+})
+const schlafListe = for probe in schlafProben {
+    const s1 = healthDetail(probe, "Start Date")
+    const s2 = healthDetail(probe, "End Date")
+    const s3 = healthDetail(probe, "Value")
+    const s1t = formatDate(s1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
+    const s2t = formatDate(s2, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
+    text("{s1t}|{s2t}|{s3}")
+}
+@schlaf = joinText(schlafListe, "\n")
+
+// 2) HRV: Typ Herzfrequenzvariabilität, gleicher Filter
+const hrvProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemSortProperty": "Start Date",
+    "WFContentItemSortOrder": "Oldest First"
+})
+const hrvListe = for probe2 in hrvProben {
+    const h1 = healthDetail(probe2, "Start Date")
+    const h2 = healthDetail(probe2, "Value")
+    const h1t = formatDate(h1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
+    text("{h1t}|{h2}")
+}
+@hrv = joinText(hrvListe, "\n")
+
+// 3) Ruhepuls: Typ Ruheherzfrequenz, gleicher Filter
+const rhrProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemSortProperty": "Start Date",
+    "WFContentItemSortOrder": "Oldest First"
+})
+const rhrListe = for probe3 in rhrProben {
+    const r1 = healthDetail(probe3, "Start Date")
+    const r2 = healthDetail(probe3, "Value")
+    const r1t = formatDate(r1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
+    text("{r1t}|{r2}")
+}
+@rhr = joinText(rhrListe, "\n")
+
+// 4) an Level schicken
+@res = jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
+    "p_name": "Markus",
+    "p_pin": "{@pin}",
+    "p_action": "health_raw",
+    "p_data": {
+        "sleep": "{@schlaf}",
+        "hrv": "{@hrv}",
+        "rhr": "{@rhr}",
+        "tage": "{@tage}"
+    }
+}, {
+    "apikey": "{@key}",
+    "Authorization": "Bearer {@key}"
+})

@@ -5,72 +5,37 @@ Die Auswertung (Tage, Überschneidungen, Schnitt) macht der Server, der Kurzbefe
 
 ---
 
-## Teil 1: Kurzbefehl bauen
+## Teil 1: Kurzbefehl aus Cherri
 
-In der Kurzbefehle-App: **„+“**, oben den Namen auf **`Health → Level`** setzen.
-Der Name muss genau so heißen (mit Pfeil →), sonst findet der Knopf „↻ Health holen“ in Level ihn nicht.
-Den Pfeil kannst du aus dieser Datei kopieren.
+Quelle: `health-level.cherri` (liegt hier im Ordner `level/`).
 
-### Schritt 1 – Anzahl Tage
-- Aktion **„Zahl“** → `3`
-- Darunter Aktion **„Variable festlegen“** → Name `Tage`, Wert: *Zahl*
+1. In der Cherri-App eine neue Datei anlegen und den Inhalt von `health-level.cherri` einfügen.
+2. `DEINE_PIN` durch deine PIN ersetzen.
+3. App frisch öffnen und **direkt Export** (wie beim Yazino-Kurzbefehl: vorher „Compile“ führt zum Fehler „Duplicate declaration“).
+4. Kurzbefehl importieren. Er heißt automatisch **Health → Level** – den Namen so lassen, der Knopf in Level ruft ihn darüber auf.
 
-### Schritt 2 – Schlaf
-1. Aktion **„Health-Messwerte suchen“**
-   - Typ: **Schlafanalyse**
-   - „Filter hinzufügen“ → **Startdatum** · **liegt in den letzten** · Variable **Tage** · **Tage**
-     (lässt sich keine Variable einsetzen: einfach `3` eintippen)
-   - Sortieren nach: Startdatum · Limit: aus
-2. Aktion **„Wiederholen mit jedem“** → Eingabe: *Health-Messwerte*
-3. Innerhalb der Wiederholung Aktion **„Text“**, Inhalt genau so (ohne Leerzeichen):
-   `[Wiederholungsobjekt → Startdatum]|[Wiederholungsobjekt → Enddatum]|[Wiederholungsobjekt → Wert]`
-   - Die Variable „Wiederholungsobjekt“ einfügen, antippen und die Eigenschaft wählen (Startdatum / Enddatum / Wert).
-   - **Wichtig bei Start- und Enddatum:** Variable antippen → Datumsformat **ISO 8601**, „Zeit einschließen“ an.
-   - Die `|` sind senkrechte Striche (Zahlentastatur → #+= → |).
-4. Nach „Ende der Wiederholung“: Aktion **„Text kombinieren“** → *Wiederholungsergebnisse* mit **Neue Zeile**
-5. Aktion **„Variable festlegen“** → Name `Schlaf`, Wert: *Kombinierter Text*
+### Das Einzige von Hand: drei Health-Suchen einstellen
+Cherri kann den Filter von „Health-Messwerte suchen“ nicht schreiben. Im Kurzbefehl gibt es drei solche Aktionen – bei jeder:
 
-### Schritt 3 – HRV
-Wie Schritt 2, mit diesen Unterschieden:
-- Typ: **Herzfrequenzvariabilität**
-- Text in der Wiederholung: `[Wiederholungsobjekt → Startdatum]|[Wiederholungsobjekt → Wert]` (Startdatum wieder **ISO 8601**)
-- Variable am Ende: `HRV`
+| Aktion (von oben) | Typ | Filter hinzufügen |
+|---|---|---|
+| 1. *schlafProben* | **Schlafanalyse** | **Startdatum** · **liegt in den letzten** · **3** · **Tage** |
+| 2. *hrvProben* | **Herzfrequenzvariabilität** | **Startdatum** · **liegt in den letzten** · **3** · **Tage** |
+| 3. *rhrProben* | **Ruheherzfrequenz** | **Startdatum** · **liegt in den letzten** · **3** · **Tage** |
 
-### Schritt 4 – Ruhepuls
-Wie Schritt 3:
-- Typ: **Ruheherzfrequenz**
-- Variable am Ende: `Ruhepuls`
+Statt der **3** kannst du die Variable **tage** einsetzen (Feld antippen → Variable). Dann musst du beim ersten Lauf nur oben die Zahl ändern.
 
-### Schritt 5 – an Level schicken
-Aktion **„Inhalte von URL abrufen“**:
-- URL: `https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api`
-- Methode: **POST**
-- Header (zwei Einträge):
-  - `apikey` → `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w`
-  - `Authorization` → `Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w`
-- Haupttext anfordern: **JSON**, Einträge:
-  - `p_name` · Text · `Markus`
-  - `p_pin` · Text · *deine PIN*
-  - `p_action` · Text · `health_raw`
-  - `p_data` · **Wörterbuch**, darin:
-    - `sleep` · Text · Variable *Schlaf*
-    - `hrv` · Text · Variable *HRV*
-    - `rhr` · Text · Variable *Ruhepuls*
-    - `tage` · Zahl · Variable *Tage*
-
-### Schritt 6 – nur zum ersten Test
-Aktion **„Ergebnis anzeigen“** → *Inhalte von URL*.
-Erwartet wird etwas wie `{"ok": true, "werte": 7, "tage": 2, "heute": {...}}`.
-Wenn alles passt, diese Aktion wieder löschen (sonst poppt sie jedes Mal auf).
+Alles andere (Datumsformat, Zeilen bauen, an Level schicken) ist schon fertig verdrahtet.
 
 ---
 
 ## Teil 2: Erster Lauf – 30 Tage nachholen
 
-1. In Schritt 1 die Zahl auf `30` setzen und den Kurzbefehl einmal starten.
+1. Oben im Kurzbefehl die Zahl **3** auf **30** setzen (und bei den drei Filtern auch 30, falls du dort keine Variable eingesetzt hast). Dann einmal starten.
 2. Beim ersten Start fragt das iPhone nach Health-Zugriff: **Schlafanalyse, Herzfrequenzvariabilität, Ruheherzfrequenz erlauben.**
 3. Das kann ein paar Sekunden dauern (viele Messwerte).
-4. Danach die Zahl wieder auf `3` zurück.
+4. Level öffnen – die Werte sollten jetzt da sein.
+5. Danach alles wieder auf **3** zurück.
 
 Ab dann hat Level sofort eine Basis für die Erholung.
 
@@ -88,7 +53,7 @@ Dein Scriptable-Setup schaltet die Ruhezeit passend zur Schicht aus – genau da
 ---
 
 ## Wenn etwas nicht klappt
-- **„Name oder PIN falsch“**: PIN in Schritt 5 prüfen.
-- **Schlaf fehlt, HRV/Ruhepuls da**: In Schritt 2 das Datumsformat (ISO 8601) bei Start- *und* Enddatum prüfen.
+- **„Name oder PIN falsch“**: PIN in der Cherri-Datei bzw. in der ersten Text-Aktion prüfen.
+- **In Level steht nichts**: Typ und Filter der drei Health-Suchen prüfen.
 - **Knopf in Level tut nichts**: Name des Kurzbefehls muss exakt `Health → Level` sein.
-- Screenshot vom Ergebnis (Schritt 6) an Claude schicken.
+- Zum Prüfen: hinter „Inhalte von URL abrufen“ kurz „Ergebnis anzeigen“ einfügen und Screenshot an Claude schicken.
