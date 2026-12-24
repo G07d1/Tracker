@@ -295,3 +295,4 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .chart .hit { fill: transparent; cursor: pointer; }
 .chart .hit.sel { fill: var(--ink); opacity: .08; }
 .chart-x { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.home-link { text-decoration: none; display: inline-block; color: var(--muted); font-size: 14px; font-weight: 600; margin-bottom: 2px; padding: 4px 0; }

@@ -2,10 +2,30 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tracker">
+<meta name="color-scheme" content="light dark">
 <title>Tracker</title>
-<meta http-equiv="refresh" content="0; url=ernaehrung/">
-<style>body{margin:0;background:#faf9f7;font:16px -apple-system,sans-serif;color:#1c1c1a;padding:40px 16px;text-align:center}</style>
+<script>
+  // Design und Schrift wie in Yazino (gleiche Einstellungen)
+  try { var t = localStorage.getItem('et_theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+  try {
+    var f = localStorage.getItem('et_font');
+    var g = { outfit: 'Outfit:wght@400..800', jakarta: 'Plus+Jakarta+Sans:wght@400..800' }[f];
+    if (g) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + g + '&display=swap'; document.head.appendChild(l); }
+    if (f && f !== 'std') document.documentElement.setAttribute('data-font', f);
+  } catch (e) {}
+</script>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="start.css?v=1">
 </head>
-<body><a href="ernaehrung/">Zum Ernährungstracker</a></body>
+<body>
+<div id="app"></div>
+<div id="toast" hidden></div>
+<script src="start.js?v=1"></script>
+</body>
 </html>

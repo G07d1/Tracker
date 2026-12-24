@@ -247,7 +247,7 @@ function render() {
   app.innerHTML = `
     <div class="wrap">
       <div class="top">
-        <h1>${S.tab === 'tracker' ? 'Yazino' : 'Rezepte'}</h1>
+        <div><a class="home-link" href="../">‹ Start</a><h1>${S.tab === 'tracker' ? 'Yazino' : 'Rezepte'}</h1></div>
         ${S.tab === 'tracker' ? `<button class="icon-btn" data-a="goals" aria-label="Einstellungen">${ICON.gear}</button>` : `<button class="icon-btn" data-a="recipe-new" aria-label="Neues Rezept" style="font-size:24px;font-weight:500">+</button>`}
       </div>
       ${S.loading ? '<div class="hint"><span class="spin"></span>Lade …</div>' : body}
@@ -631,7 +631,19 @@ async function start() {
   }
   S.loading = false;
   render();
+  openAddFromHash();
 }
+
+// Von der Startseite: „+ Essen“ öffnet direkt die Suche (Mahlzeit nach Uhrzeit)
+function openAddFromHash() {
+  if (location.hash !== '#add' || !S.login) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  const h = new Date().getHours();
+  const slot = h < 10 ? 'breakfast' : h < 12 ? 'snack1' : h < 14 ? 'lunch' : h < 17 ? 'snack2' : 'dinner';
+  S.tab = 'tracker'; S.stats = false; S.dayOffset = 0; render();
+  openSheet({ type: 'pick', mode: 'entry', slot, day: dayKey(0), q: '', local: [], off: [], offState: 'idle' });
+}
+window.addEventListener('hashchange', openAddFromHash);
 
 /* ---------- Bottom Sheets ---------- */
 
