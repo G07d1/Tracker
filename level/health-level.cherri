@@ -6,17 +6,18 @@
 #include 'actions/text'
 
 // Level: Schlaf, HRV und Ruhepuls aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
-// Nach dem Import nur noch die drei Aktionen „Health-Messwerte suchen“ einstellen (Typ + Filter), siehe kurzbefehl.md.
+// Nach dem Import nur bei den drei Aktionen „Health-Messwerte suchen“ den Typ wählen, siehe kurzbefehl.md.
 @pin = "DEINE_PIN"
 @key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
-@tage = 3
 
 action 'properties.health.quantity' healthDetail(variable sample: 'WFInput', text detail: 'WFContentItemPropertyName')
 
-// 1) Schlaf: Typ Schlafanalyse, Filter Startdatum liegt in den letzten [tage] Tagen
+// 1) Schlaf: nach dem Import nur Typ „Schlafanalyse“ wählen (neueste 700 Einträge ≈ 2 Wochen)
 const schlafProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
-    "WFContentItemSortOrder": "Oldest First"
+    "WFContentItemSortOrder": "Latest First",
+    "WFContentItemLimitEnabled": true,
+    "WFContentItemLimitNumber": 700
 })
 @schlafListe = []
 for probe in schlafProben {
@@ -29,10 +30,12 @@ for probe in schlafProben {
 }
 @schlaf = joinText(@schlafListe, "\n")
 
-// 2) HRV: Typ Herzfrequenzvariabilität, gleicher Filter
+// 2) HRV: nach dem Import nur Typ „Herzfrequenzvariabilität“ wählen
 const hrvProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
-    "WFContentItemSortOrder": "Oldest First"
+    "WFContentItemSortOrder": "Latest First",
+    "WFContentItemLimitEnabled": true,
+    "WFContentItemLimitNumber": 250
 })
 @hrvListe = []
 for probe2 in hrvProben {
@@ -43,10 +46,12 @@ for probe2 in hrvProben {
 }
 @hrv = joinText(@hrvListe, "\n")
 
-// 3) Ruhepuls: Typ Ruheherzfrequenz, gleicher Filter
+// 3) Ruhepuls: nach dem Import nur Typ „Ruheherzfrequenz“ wählen
 const rhrProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
-    "WFContentItemSortOrder": "Oldest First"
+    "WFContentItemSortOrder": "Latest First",
+    "WFContentItemLimitEnabled": true,
+    "WFContentItemLimitNumber": 20
 })
 @rhrListe = []
 for probe3 in rhrProben {
@@ -66,7 +71,7 @@ for probe3 in rhrProben {
         "sleep": "{@schlaf}",
         "hrv": "{@hrv}",
         "rhr": "{@rhr}",
-        "tage": "{@tage}"
+        "tage": "14"
     }
 }, {
     "apikey": "{@key}",

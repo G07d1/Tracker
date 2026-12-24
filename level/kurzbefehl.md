@@ -14,30 +14,20 @@ Quelle: `health-level.cherri` (liegt hier im Ordner `level/`).
 3. App frisch öffnen und **direkt Export** (wie beim Yazino-Kurzbefehl: vorher „Compile“ führt zum Fehler „Duplicate declaration“).
 4. Kurzbefehl importieren. Er heißt automatisch **Health → Level** – den Namen so lassen, der Knopf in Level ruft ihn darüber auf.
 
-### Das Einzige von Hand: drei Health-Suchen einstellen
-Cherri kann den Filter von „Health-Messwerte suchen“ nicht schreiben. Im Kurzbefehl gibt es drei solche Aktionen – bei jeder:
+### Das Einzige von Hand: dreimal den Typ wählen
+Cherri kann den Typ von „Health-Messwerte suchen“ nicht setzen. Im Kurzbefehl gibt es drei solche Aktionen.
+Bei jeder: aufs Feld hinter „Health-Messwerte“ tippen und den Typ auswählen.
 
-| Aktion (von oben) | Typ | Filter hinzufügen |
-|---|---|---|
-| 1. *schlafProben* | **Schlafanalyse** | **Startdatum** · **liegt in den letzten** · **3** · **Tage** |
-| 2. *hrvProben* | **Herzfrequenzvariabilität** | **Startdatum** · **liegt in den letzten** · **3** · **Tage** |
-| 3. *rhrProben* | **Ruheherzfrequenz** | **Startdatum** · **liegt in den letzten** · **3** · **Tage** |
+| Aktion (von oben) | Typ |
+|---|---|
+| 1. *schlafProben* | **Schlafanalyse** |
+| 2. *hrvProben* | **Herzfrequenzvariabilität** |
+| 3. *rhrProben* | **Ruheherzfrequenz** |
 
-Statt der **3** kannst du die Variable **tage** einsetzen (Feld antippen → Variable). Dann musst du beim ersten Lauf nur oben die Zahl ändern.
+Kein Datumsfilter nötig: Der Kurzbefehl nimmt automatisch die neuesten Einträge (ca. 2 Wochen), der Server wertet aus.
+Die Aktionen „Variable probe auf Objekt wiederholen festlegen“ sind von Cherri und dürfen bleiben.
 
-Alles andere (Datumsformat, Zeilen bauen, an Level schicken) ist schon fertig verdrahtet.
-
----
-
-## Teil 2: Erster Lauf – 30 Tage nachholen
-
-1. Oben im Kurzbefehl die Zahl **3** auf **30** setzen (und bei den drei Filtern auch 30, falls du dort keine Variable eingesetzt hast). Dann einmal starten.
-2. Beim ersten Start fragt das iPhone nach Health-Zugriff: **Schlafanalyse, Herzfrequenzvariabilität, Ruheherzfrequenz erlauben.**
-3. Das kann ein paar Sekunden dauern (viele Messwerte).
-4. Level öffnen – die Werte sollten jetzt da sein.
-5. Danach alles wieder auf **3** zurück.
-
-Ab dann hat Level sofort eine Basis für die Erholung.
+Beim ersten Start fragt das iPhone nach Health-Zugriff: alles erlauben. Danach Level öffnen – die Werte sollten da sein.
 
 ---
 
