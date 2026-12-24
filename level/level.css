@@ -18,3 +18,5 @@
 .step button { width: 38px; height: 38px; border-radius: 12px; background: var(--soft); font-size: 20px; font-weight: 700; }
 .step b { min-width: 70px; text-align: center; font-size: 17px; }
 .note { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.btn-sync { display: block; text-align: center; margin: 12px 0; background: var(--card); box-shadow: var(--shadow); border-radius: 14px; padding: 13px; font-weight: 700; font-size: 15px; }
+.btn-sync:active { transform: scale(.98); }

@@ -14,7 +14,7 @@ alles muss am iPhone funktionieren; WHO-Zuckerklassifikation (freie Zucker / kei
 
 ## Aufbau
 - Cockpit (Startseite) im Repo-Root (`index.html`, `start.js`, `start.css`): Level-Banner, Kacheln, Schnellknöpfe; gleicher Login (`et_login`) und gleiche Design-/Schrift-Einstellungen wie Yazino. Nach Änderungen `?v=` in `index.html` erhöhen
-- `level/` – Level (Erholung & Schlaf): `level-core.js` (Berechnung, auch vom Cockpit genutzt), `level.js`, `level.css`. Daten in `lv_metrics` (Tag + Schlüssel + Wert) über `et_api` Aktionen `health_put` / `level_load`; Schlüssel: sleep_min, sleep_deep_min, sleep_rem_min, sleep_core_min, sleep_awake_min, hrv_ms, rhr_bpm
+- `level/` – Level (Erholung & Schlaf): `kurzbefehl.md` (Anleitung Kurzbefehl „Health → Level“, Aktion `health_raw` → `lv_ingest` wertet Rohdaten aus), `level-core.js` (Berechnung, auch vom Cockpit genutzt), `level.js`, `level.css`. Daten in `lv_metrics` (Tag + Schlüssel + Wert) über `et_api` Aktionen `health_put` / `level_load`; Schlüssel: sleep_min, sleep_deep_min, sleep_rem_min, sleep_core_min, sleep_awake_min, hrv_ms, rhr_bpm
 - `ernaehrung/` – Ernährungstracker (Vanilla JS, ohne Build): `index.html`, `app.js`, `style.css`,
   `vendor/barcode-detector.min.js` + `vendor/zxing_reader.wasm` (Barcode-Erkennung zxing-wasm, lokal, MIT; eigene Scan-Schleife in `app.js`), `health/` (Cherri-Kurzbefehl für Apple Health)
 - Supabase: gemeinsames Projekt, Tabellen mit Prefix `et_`; Zugriff nur über die Funktion `et_api(name, pin, action, data)`
