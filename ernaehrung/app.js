@@ -247,7 +247,7 @@ function render() {
   app.innerHTML = `
     <div class="wrap">
       <div class="top">
-        <div><a class="home-link" href="../">‹ Start</a><h1>${S.tab === 'tracker' ? 'Yazino' : 'Rezepte'}</h1></div>
+        <div><a class="home-link" href="../">‹ Cockpit</a><h1>${S.tab === 'tracker' ? 'Yazino' : 'Rezepte'}</h1></div>
         ${S.tab === 'tracker' ? `<button class="icon-btn" data-a="goals" aria-label="Einstellungen">${ICON.gear}</button>` : `<button class="icon-btn" data-a="recipe-new" aria-label="Neues Rezept" style="font-size:24px;font-weight:500">+</button>`}
       </div>
       ${S.loading ? '<div class="hint"><span class="spin"></span>Lade …</div>' : body}

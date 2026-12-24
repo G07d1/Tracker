@@ -2,7 +2,7 @@
 
 Persönliche Tracker-Apps (Web-Apps fürs iPhone, GitHub Pages + Supabase).
 
-- `index.html`, `start.js`, `start.css` – Startseite: Level-Banner (Erholung/Schlaf), Kacheln Yazino und Training (bald),
+- `index.html`, `start.js`, `start.css` – Cockpit (Startseite): Level-Banner (Erholung/Schlaf), Kacheln Yazino und Training (bald),
   Schnellknöpfe Essen/Wasser. Login wird mit Yazino geteilt.
 
 - `ernaehrung/` – Yazino, schlanker Ernährungstracker: Gestern/Heute/Morgen, Makros, Wasser,

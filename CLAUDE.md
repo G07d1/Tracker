@@ -13,7 +13,7 @@ alles muss am iPhone funktionieren; WHO-Zuckerklassifikation (freie Zucker / kei
 Änderungen am Brain nur vorschlagen, committen erst nach Markus' Go.
 
 ## Aufbau
-- Startseite im Repo-Root (`index.html`, `start.js`, `start.css`): Level-Banner, Kacheln, Schnellknöpfe; gleicher Login (`et_login`) und gleiche Design-/Schrift-Einstellungen wie Yazino. Nach Änderungen `?v=` in `index.html` erhöhen
+- Cockpit (Startseite) im Repo-Root (`index.html`, `start.js`, `start.css`): Level-Banner, Kacheln, Schnellknöpfe; gleicher Login (`et_login`) und gleiche Design-/Schrift-Einstellungen wie Yazino. Nach Änderungen `?v=` in `index.html` erhöhen
 - `ernaehrung/` – Ernährungstracker (Vanilla JS, ohne Build): `index.html`, `app.js`, `style.css`,
   `vendor/barcode-detector.min.js` + `vendor/zxing_reader.wasm` (Barcode-Erkennung zxing-wasm, lokal, MIT; eigene Scan-Schleife in `app.js`), `health/` (Cherri-Kurzbefehl für Apple Health)
 - Supabase: gemeinsames Projekt, Tabellen mit Prefix `et_`; Zugriff nur über die Funktion `et_api(name, pin, action, data)`

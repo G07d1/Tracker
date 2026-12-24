@@ -106,7 +106,7 @@ function render() {
 function renderLogin() {
   $('#app').innerHTML = `
     <div class="wrap">
-      <h1 style="margin-top:30px">Tracker</h1>
+      <h1 style="margin-top:30px">Cockpit</h1>
       ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
       <form id="login-form" class="card">
         <div class="field"><label for="ln">Name</label><input class="input" id="ln" autocomplete="username" required></div>
