@@ -57,6 +57,20 @@ function todaySums() {
   return { kcal, goal };
 }
 
+// Schmiede-Kachel: laufendes oder nächstes Training
+function smTile() {
+  const d = S.sm;
+  if (!d || !(d.plans || []).length) return `<div class="big" style="font-size:16px;color:var(--muted)">${S.loading ? 'Lade …' : 'Öffnen'}</div>`;
+  const pl = d.plans; const name = (p) => `${p.name} · ${p.block === 's' ? 'schwer' : 'moderat'}`;
+  if (d.open) { const p = pl.find((x) => x.id === d.open.plan); return `<div class="big" style="font-size:18px">${esc(p ? p.name : 'Training')}</div><div class="s">läuft gerade</div>`; }
+  const last = (d.sessions || [])[0];
+  const i = last ? pl.findIndex((x) => x.id === last.plan) : -1;
+  const nx = pl[(i + 1) % pl.length];
+  const ago = last ? Math.round((new Date(`${dayKey(0)}T12:00`) - new Date(`${last.day}T12:00`)) / 864e5) : null;
+  return `<div class="s" style="margin-top:auto">Nächstes</div><div class="big" style="font-size:18px;margin-top:0;white-space:normal">${esc(name(nx))}</div>
+    <div class="s">${ago == null ? 'noch kein Training' : ago === 0 ? 'zuletzt heute' : ago === 1 ? 'zuletzt gestern' : `zuletzt vor ${ago} Tagen`}</div>`;
+}
+
 function render() {
   const app = $('#app');
   if (!S.login) { renderLogin(); return; }
@@ -88,10 +102,10 @@ function render() {
           <div class="bar ${sums.kcal > sums.goal ? 'over' : ''}"><i style="width:${sums.goal ? Math.min(100, sums.kcal / sums.goal * 100) : 0}%"></i></div>`
             : `<div class="big" style="font-size:16px;color:var(--muted)">${S.loading ? 'Lade …' : 'Öffnen'}</div>`}
         </a>
-        <div class="card tile soon">
-          <div class="row"><div class="ico" style="background:var(--ico-t)">🏋️</div><div class="t">Training</div></div>
-          <div class="big" style="font-size:18px">bald</div>
-        </div>
+        <a class="card tile" href="schmiede/">
+          <div class="row"><div class="ico" style="background:var(--ico-t)">⚒️</div><div class="t">Schmiede</div></div>
+          ${smTile()}
+        </a>
       </div>
 
       <div class="quick">
@@ -131,10 +145,12 @@ function renderLogin() {
 async function load() {
   S.loading = true; render();
   try {
-    const [data, lv] = await Promise.all([
+    const [data, lv, sm] = await Promise.all([
       api('load', { from: dayKey(0), to: dayKey(0) }),
       api('level_load', { from: dayKey(-31), to: dayKey(0) }).catch(() => []),
+      api('sm_load').catch(() => null),
     ]);
+    S.sm = sm;
     S.data = data;
     S.level = LV.byDay(lv);
     S.error = '';
