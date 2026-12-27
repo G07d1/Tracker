@@ -457,12 +457,11 @@ function trackerView() {
       : `<div class="slot-head"><h2>${s.label}</h2></div>`;
     if (shut) return `<div class="card slot-closed">${head}</div>`;
     const selMode = S.sel && S.sel.day === day && S.sel.slot === s.id;
-    const food = es.filter((e) => !e.is_water);
     return `
       <div class="card">
         ${head}
         ${es.map((e) => {
-          const can = selMode && !e.is_water; const on = can && S.sel.ids.includes(e.id);
+          const can = selMode; const on = can && S.sel.ids.includes(e.id);
           return `
           <div class="entry ${on ? 'picked' : ''}" data-a="${selMode ? (can ? 'entry-sel' : '') : 'entry-edit'}" data-id="${e.id}">
             <div class="main">
@@ -475,7 +474,7 @@ function trackerView() {
         ${selMode ? `<div class="selbar"><button class="add-btn" data-a="sel-cancel">Abbrechen</button>
             <button class="add-btn primary" data-a="sel-recipe" ${S.sel.ids.length ? '' : 'disabled'}>Als Rezept speichern (${S.sel.ids.length})</button></div>`
           : `<div class="selbar"><button class="add-btn" data-a="add" data-slot="${s.id}">+ Hinzufügen</button>
-            ${food.length >= 2 ? `<button class="add-btn narrow" data-a="sel-start" data-slot="${s.id}">Auswählen</button>` : ''}</div>`}
+            ${es.length >= 2 ? `<button class="add-btn narrow" data-a="sel-start" data-slot="${s.id}">Auswählen</button>` : ''}</div>`}
       </div>`;
   }).join('');
 
