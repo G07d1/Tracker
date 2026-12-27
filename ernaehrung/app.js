@@ -1502,6 +1502,7 @@ SHEETS.recipe = (sh) => {
       ${d.id ? `<div class="hint" style="padding-top:0" id="rrest">${d.reset ? 'Wird als <b>neu zubereitet</b> gespeichert: wieder voll.' : `Rest: ${n0(rest)} g`}</div>` : ''}
       <button class="btn" data-a="recipe-save">Speichern</button>
       ${d.id ? `<button class="btn light" data-a="recipe-reset">Neu zubereitet (wieder voll)</button>
+      <button class="btn light" data-a="recipe-dup">Duplizieren</button>
       <button class="btn danger" data-a="recipe-del">Rezept löschen</button>` : ''}`,
     after: () => {
       $('#rname').addEventListener('input', (ev) => { d.name = ev.target.value; });
@@ -1754,6 +1755,14 @@ document.addEventListener('click', async (ev) => {
       sh.fromLast = false;
       renderSheet();
       break;
+    case 'recipe-dup': {
+      // Kopie als neues Rezept öffnen – angelegt wird erst beim Speichern, Original bleibt unverändert
+      const d = sh.draft;
+      sheets.pop();
+      openSheet({ type: 'recipe', draft: { id: null, name: `${d.name} (Kopie)`, category: d.category || '', consumedG: 0, reset: false, cookedWeight: '', ingredients: d.ingredients.map((i) => ({ ...i })) } });
+      toast('Kopie – wird erst beim Speichern angelegt');
+      break;
+    }
     case 'recipe-reset': {
       const v = prompt('Gewicht fertig (g) – leer = Summe der Zutaten:', sh.draft.cookedWeight);
       if (v === null) break;
