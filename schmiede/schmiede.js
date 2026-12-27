@@ -67,6 +67,10 @@ function nextPlan() {
   const i = list.findIndex((p) => p.id === last.plan);
   return list[(i + 1) % list.length];
 }
+const lib = (k) => (S.data?.exercises || []).find((x) => x.k === k);
+const exName = (e) => lib(e.k)?.name || e.n || e.k;
+const exList = () => T.ex || planById(T.plan)?.ex || [];
+const MUSCLES = ['Brust', 'Rücken', 'Schultern', 'Bizeps', 'Trizeps', 'Beine', 'Po', 'Waden', 'Bauch', 'Sonstiges'];
 const planTitle = (p) => `${p.name} · ${p.block === 's' ? 'schwer' : 'moderat'}`;
 
 // Zeilen einer Übung: Aufwärmsätze + Arbeitssätze (bei „je Seite“ L/R)
@@ -87,22 +91,22 @@ function goalReached(sets, e) { return sets.length >= (e.sets || 2) && sets.ever
 // ---------- Training ----------
 function startTraining(plan) {
   const id = uuid();
-  T = { id, plan: plan.id, day: dayKey(0), start: Date.now(), order: plan.ex.map((e) => e.k), vals: {}, done: {}, ids: {}, open: {}, rest: null };
-  plan.ex.forEach((e) => rowsOf(e).forEach((r) => {
+  T = { id, plan: plan.id, day: dayKey(0), start: Date.now(), ex: JSON.parse(JSON.stringify(plan.ex)), order: plan.ex.map((e) => e.k), vals: {}, done: {}, ids: {}, open: {}, rest: null };
+  T.ex.forEach((e) => rowsOf(e).forEach((r) => {
     if (r.warm) { T.vals[r.key] = { w: r.w, r: r.r }; return; }
     const l = lastRow(plan.id, r);
-    T.vals[r.key] = { w: l?.w ?? e.w, r: '' };
+    T.vals[r.key] = { w: l?.w ?? e.w ?? '', r: '' };
   }));
   saveT(); send('sm_start', { id, plan: plan.id, day: T.day });
   render(); window.scrollTo(0, 0);
 }
 function fromServer(o) {
   const plan = planById(o.plan); if (!plan) return null;
-  const t = { id: o.id, plan: o.plan, day: o.day, start: new Date(o.start).getTime(), order: plan.ex.map((e) => e.k), vals: {}, done: {}, ids: {}, open: {}, rest: null };
-  plan.ex.forEach((e) => rowsOf(e).forEach((r) => {
+  const t = { id: o.id, plan: o.plan, day: o.day, start: new Date(o.start).getTime(), ex: JSON.parse(JSON.stringify(plan.ex)), order: plan.ex.map((e) => e.k), vals: {}, done: {}, ids: {}, open: {}, rest: null };
+  t.ex.forEach((e) => rowsOf(e).forEach((r) => {
     const s = (o.sets || []).find((x) => x.ex === r.ex && !!x.warm === r.warm && x.idx === r.idx && (x.side || '') === r.side);
     if (s) { t.vals[r.key] = { w: s.w, r: s.r }; t.done[r.key] = true; t.ids[r.key] = s.id; } else if (r.warm) t.vals[r.key] = { w: r.w, r: r.r };
-    else { const l = lastRow(plan.id, r); t.vals[r.key] = { w: l?.w ?? e.w, r: '' }; }
+    else { const l = lastRow(plan.id, r); t.vals[r.key] = { w: l?.w ?? e.w ?? '', r: '' }; }
   }));
   return t;
 }
@@ -170,14 +174,14 @@ function render() {
       <div class="days7">${days.map((x) => `<div class="${x.p ? 'on' : ''} ${x.k === dayKey(0) ? 'today' : ''}">${x.wd}<b>${x.p ? esc(x.p) : '–'}</b></div>`).join('')}</div></div>
     ${nx ? `<div class="card sec"><h3>Letztes Mal ${esc(planTitle(nx))} <span>${last ? agoText(daysAgo(last.day)) : 'noch nie'}</span></h3>
       ${nx.ex.map((e) => { const ls = lastSets(nx.id, e.k); const w = ls.length ? Math.max(...ls.map((x) => Number(x.w) || 0)) : e.w; const reps = ls.filter((x) => !x.side || x.side === 'L').sort((a, b) => a.idx - b.idx).map((x) => x.r).join('/');
-        return `<div class="mini"><span>${esc(e.n)}</span><span>${reps ? `${reps} × ` : `${e.sets}× ${e.hi} · `}${kg(w)} kg</span></div>`; }).join('')}</div>` : ''}
+        return `<div class="mini"><span>${esc(exName(e))}</span><span>${reps ? `${reps} × ` : `${e.sets}× ${e.hi} · `}${w != null ? `${kg(w)} kg` : 'Gewicht neu'}</span></div>`; }).join('')}</div>` : ''}
   </div>`;
 }
 
 function renderTraining() {
   const plan = planById(T.plan);
   if (!plan) { $('#app').innerHTML = `<div class="wrap"><h1>Schmiede <span class="ember">⚒</span></h1>${S.error ? `<div class="err">${esc(S.error)}</div>` : '<div class="s">Lade …</div>'}</div>`; return; }
-  const exs = T.order.map((k) => plan.ex.find((e) => e.k === k)).filter(Boolean);
+  const exs = T.order.map((k) => exList().find((e) => e.k === k)).filter(Boolean);
   const html = exs.map((e) => {
     const done = exDone(e); const openE = !done || T.open[e.k];
     const rows = rowsOf(e);
@@ -187,11 +191,12 @@ function renderTraining() {
     const anyDone = work.some((r) => T.done[r.key]);
     return `<div class="ex ${done ? 'done' : ''}" data-k="${e.k}">
       <div class="ex-h">
-        <div class="nm" data-a="toggle" data-k="${e.k}">${esc(e.n)}<small>Ziel ${e.lo}–${e.hi} Wdh.${e.side ? ' · je Seite' : ''}</small></div>
+        <div class="nm" data-a="toggle" data-k="${e.k}">${esc(exName(e))}<small>Ziel ${e.lo}–${e.hi} Wdh.${e.side ? ' · je Seite' : ''}</small></div>
         ${!done ? '<button class="later" data-a="later">später</button>' : ''}
         <span class="drag" aria-label="verschieben">⠿</span>
       </div>
-      ${openE ? `${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}
+      ${openE ? `<div class="tools">${lib(e.k)?.link ? `<a href="${esc(lib(e.k).link)}" target="_blank" rel="noopener">▶ Anleitung</a>` : ''}<button data-a="swap" data-k="${e.k}">⇄ Tauschen</button></div>
+      ${e.note ? `<div class="note">${esc(e.note)}</div>` : ''}
       ${lastHit && !anyDone ? `<button class="tip" data-a="plus" data-k="${e.k}">🔥 Letztes Mal oberes Ziel erreicht → +2,5 kg übernehmen</button>` : ''}
       ${rows.map((r) => { const v = T.vals[r.key] || {}; const l = r.warm ? null : lastRow(plan.id, r);
         return `<div class="set ${r.warm ? 'warm' : ''}">
@@ -214,8 +219,54 @@ function renderTraining() {
     <button class="finish" data-a="finish">Training beenden</button>
     <div class="pad"></div>
   </div>
+  ${S.swap ? swapHtml() : ''}
   ${T.rest ? `<div class="timer ${left < 0 ? 'over' : ''}" id="timer"><span class="tt" id="tt"></span><button data-a="rest" data-d="-15">−15</button><button data-a="rest" data-d="15">+15</button><button data-a="rest" data-d="x">✕</button></div>` : ''}`;
   tick();
+}
+
+// ---------- Tauschen ----------
+function swapList() {
+  const sw = S.swap; const q = sw.q.trim().toLowerCase();
+  const inUse = new Set(exList().map((e) => e.k));
+  const all = (S.data?.exercises || []).filter((x) => !inUse.has(x.k) && (!q || x.name.toLowerCase().includes(q) || x.muscle.toLowerCase().includes(q)));
+  if (!all.length) return `<div class="s" style="padding:10px 0">${q ? 'Nichts gefunden – leg die Übung neu an.' : 'Keine weiteren Übungen.'}</div>`;
+  const groups = {}; all.forEach((x) => { (groups[x.muscle || 'Sonstiges'] = groups[x.muscle || 'Sonstiges'] || []).push(x); });
+  return Object.keys(groups).sort((a, b) => MUSCLES.indexOf(a) - MUSCLES.indexOf(b)).map((g) => `<div class="grp">${esc(g)}</div>${groups[g].map((x) => `<button class="pickex" data-a="swap-pick" data-k="${x.k}">${esc(x.name)}</button>`).join('')}`).join('');
+}
+function swapHtml() {
+  const sw = S.swap; const from = exList().find((e) => e.k === sw.from);
+  const f = sw.form;
+  return `<div class="modal-bg"><div class="modal">
+    <div class="mh"><b>${f ? 'Neue Übung' : `Tauschen: ${esc(from ? exName(from) : '')}`}</b><button data-a="swap-close">✕</button></div>
+    ${f ? `<div class="field"><label>Name</label><input class="input" id="nf-name" value="${esc(f.name)}" placeholder="z. B. T-Bar-Rudern"></div>
+      <div class="field"><label>Muskelgruppe</label><select class="input" id="nf-muscle">${MUSCLES.map((m) => `<option ${m === f.muscle ? 'selected' : ''}>${m}</option>`).join('')}</select></div>
+      <div class="field"><label>Liftmanual-Link (optional)</label><input class="input" id="nf-link" value="${esc(f.link)}" placeholder="https://liftmanual.com/…" inputmode="url" autocapitalize="off"></div>
+      <a class="lmsearch" id="nf-search" href="https://liftmanual.com/?s=${encodeURIComponent(f.name)}" target="_blank" rel="noopener">🔎 Bei Liftmanual suchen (englisch)</a>
+      <div class="s" style="margin:6px 0 12px">Übung dort öffnen, Adresse kopieren und oben einfügen.</div>
+      <button class="btn" data-a="swap-save">Anlegen und tauschen</button>
+      <button class="lmback" data-a="swap-back">‹ zurück zur Liste</button>`
+    : `<div class="seg"><button data-a="swap-mode" data-m="today" class="${sw.mode === 'today' ? 'on' : ''}">Nur heute</button><button data-a="swap-mode" data-m="plan" class="${sw.mode === 'plan' ? 'on' : ''}">Dauerhaft im Plan</button></div>
+      <div class="s" style="margin:-4px 0 10px">${sw.mode === 'plan' ? 'Wird in allen Plänen mit dieser Übung getauscht (schwer und moderat). Sätze, Ziele und Aufwärmsätze bleiben, das Gewicht trägst du neu ein.' : 'Nur in diesem Training, der Plan bleibt wie er ist.'}</div>
+      <input class="input" id="swq" placeholder="Suchen …" value="${esc(sw.q)}" autocomplete="off">
+      <div id="swlist">${swapList()}</div>
+      <button class="btn" data-a="swap-new" style="margin-top:12px">＋ Neue Übung anlegen</button>`}
+  </div></div>`;
+}
+function applySwap(to) {
+  const sw = S.swap; const from = sw.from;
+  const old = exList().find((e) => e.k === from); if (!old) return;
+  const ne = { ...old, k: to, n: lib(to)?.name || to }; delete ne.w;
+  T.ex = exList().map((e) => (e.k === from ? ne : e));
+  T.order = T.order.map((k) => (k === from ? to : k));
+  Object.keys(T.vals).forEach((key) => { if (key.startsWith(`${from}|`)) delete T.vals[key]; });
+  rowsOf(ne).forEach((r) => { T.vals[r.key] = r.warm ? { w: r.w, r: r.r } : { w: '', r: '' }; });
+  if (sw.mode === 'plan') {
+    send('sm_plan_swap', { from, to });
+    plans().forEach((p) => { p.ex = p.ex.map((e) => (e.k === from ? (({ w, ...rest }) => ({ ...rest, k: to, n: ne.n }))(e) : e)); });
+    try { localStorage.setItem('sm_data', JSON.stringify(S.data)); } catch (e) { /* egal */ }
+  }
+  S.swap = null; saveT(); render();
+  toast(sw.mode === 'plan' ? `Getauscht – dauerhaft im Plan` : 'Getauscht – nur heute');
 }
 
 function renderLogin() {
@@ -264,9 +315,17 @@ async function load() {
 // ---------- Eingaben ----------
 function rowByKey(key) {
   const plan = planById(T.plan); const k = key.split('|')[0];
-  const e = plan.ex.find((x) => x.k === k); return { e, row: rowsOf(e).find((r) => r.key === key) };
+  const e = exList().find((x) => x.k === k); return { e, row: rowsOf(e).find((r) => r.key === key) };
 }
 document.addEventListener('input', (ev) => {
+  if (S.swap) {
+    if (ev.target.id === 'swq') { S.swap.q = ev.target.value; $('#swlist').innerHTML = swapList(); return; }
+    if (S.swap.form && ev.target.id?.startsWith('nf-')) {
+      S.swap.form[ev.target.id.slice(3)] = ev.target.value;
+      if (ev.target.id === 'nf-name') $('#nf-search').href = `https://liftmanual.com/?s=${encodeURIComponent(ev.target.value)}`;
+      return;
+    }
+  }
   const i = ev.target.closest('input[data-key]'); if (!i || !T) return;
   const v = T.vals[i.dataset.key] = T.vals[i.dataset.key] || {};
   v[i.dataset.f] = i.dataset.f === 'w' ? i.value : i.value.replace(/\D/g, '');
@@ -297,6 +356,27 @@ document.addEventListener('click', (ev) => {
   if (act === 'start') { const p = S.plan ? planById(S.plan) : nextPlan(); if (p) { S.plan = null; startTraining(p); } return; }
   if (!T) return;
   const card = a.closest('.ex');
+  if (act === 'swap') {
+    const e = exList().find((x) => x.k === a.dataset.k);
+    if (rowsOf(e).some((r) => T.done[r.key])) { toast('Schon Sätze abgehakt – erst die Haken entfernen'); return; }
+    S.swap = { from: a.dataset.k, mode: 'today', q: '', form: null }; render(); return;
+  }
+  if (act === 'swap-close') { S.swap = null; render(); return; }
+  if (act === 'swap-mode') { S.swap.mode = a.dataset.m; render(); return; }
+  if (act === 'swap-new') { S.swap.form = { name: S.swap.q, muscle: lib(S.swap.from)?.muscle || 'Sonstiges', link: '' }; render(); return; }
+  if (act === 'swap-back') { S.swap.form = null; render(); return; }
+  if (act === 'swap-pick') { applySwap(a.dataset.k); return; }
+  if (act === 'swap-save') {
+    const f = S.swap.form;
+    if (!f.name.trim()) { toast('Bitte einen Namen eintragen'); return; }
+    if (f.link.trim() && !/^https:\/\//.test(f.link.trim())) { toast('Link muss mit https:// beginnen'); return; }
+    a.disabled = true;
+    api('sm_ex_save', { name: f.name.trim(), muscle: f.muscle, link: f.link.trim() }).then((r) => {
+      S.data.exercises = (S.data.exercises || []).concat({ k: r.k, name: f.name.trim(), muscle: f.muscle, link: f.link.trim() });
+      applySwap(r.k);
+    }).catch((e) => { a.disabled = false; toast(e.message === NET_ERR ? 'Neue Übung geht nur mit Netz' : e.message); });
+    return;
+  }
   if (act === 'check') {
     const key = a.dataset.key; const { row, e } = rowByKey(key);
     if (T.done[key]) {
@@ -312,7 +392,7 @@ document.addEventListener('click', (ev) => {
   if (act === 'later') { const k = card.dataset.k; T.order = T.order.filter((x) => x !== k).concat(k); saveT(); render(); return; }
   if (act === 'toggle') { const k = a.dataset.k; T.open[k] = !T.open[k]; saveT(); render(); return; }
   if (act === 'plus') {
-    const ex = planById(T.plan).ex.find((x) => x.k === a.dataset.k);
+    const ex = exList().find((x) => x.k === a.dataset.k);
     rowsOf(ex).filter((r) => !r.warm && !T.done[r.key]).forEach((r) => { T.vals[r.key].w = (num(T.vals[r.key].w) || 0) + 2.5; });
     saveT(); render(); toast('+2,5 kg übernommen'); return;
   }
