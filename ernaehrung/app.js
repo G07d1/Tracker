@@ -133,6 +133,7 @@ function recipeTotals(rec) {
 const S = {
   login: null, // { name, pin }
   tab: 'tracker',
+  sel: null, // Auswahl für „Als Rezept speichern“: { day, slot, ids: [] }
   dayOffset: 0,
   stats: false, // Ansicht "Schnitt"
   statsData: null, // { n, from, to, rows } oder null
@@ -455,19 +456,26 @@ function trackerView() {
          ${shut ? `<div class="slot-macros">F ${n0(tot('fat'))} · K ${n0(tot('carbs'))} · E ${n0(tot('protein'))} g</div>` : ''}`
       : `<div class="slot-head"><h2>${s.label}</h2></div>`;
     if (shut) return `<div class="card slot-closed">${head}</div>`;
+    const selMode = S.sel && S.sel.day === day && S.sel.slot === s.id;
+    const food = es.filter((e) => !e.is_water);
     return `
       <div class="card">
         ${head}
-        ${es.map((e) => `
-          <div class="entry" data-a="entry-edit" data-id="${e.id}">
+        ${es.map((e) => {
+          const can = selMode && !e.is_water; const on = can && S.sel.ids.includes(e.id);
+          return `
+          <div class="entry ${on ? 'picked' : ''}" data-a="${selMode ? (can ? 'entry-sel' : '') : 'entry-edit'}" data-id="${e.id}">
             <div class="main">
               <div class="name">${esc(e.name)}</div>
               <div class="sub">${n0(e.grams)} ${e.is_water ? 'ml' : 'g'} ${sugarBadge(e.sugar_class, Number(e.sugar), entryFree(e))}</div>
             </div>
             <div class="kc">${n0(e.kcal)} kcal</div>
-            <button class="del" data-a="entry-del" data-id="${e.id}" aria-label="Löschen">×</button>
-          </div>`).join('')}
-        <button class="add-btn" data-a="add" data-slot="${s.id}">+ Hinzufügen</button>
+            ${selMode ? `<span class="selbox ${on ? 'on' : ''}">${can ? '✓' : ''}</span>` : `<button class="del" data-a="entry-del" data-id="${e.id}" aria-label="Löschen">×</button>`}
+          </div>`; }).join('')}
+        ${selMode ? `<div class="selbar"><button class="add-btn" data-a="sel-cancel">Abbrechen</button>
+            <button class="add-btn primary" data-a="sel-recipe" ${S.sel.ids.length ? '' : 'disabled'}>Als Rezept speichern (${S.sel.ids.length})</button></div>`
+          : `<div class="selbar"><button class="add-btn" data-a="add" data-slot="${s.id}">+ Hinzufügen</button>
+            ${food.length >= 2 ? `<button class="add-btn narrow" data-a="sel-start" data-slot="${s.id}">Auswählen</button>` : ''}</div>`}
       </div>`;
   }).join('');
 
@@ -1499,6 +1507,7 @@ SHEETS.recipe = (sh) => {
         <input class="input" id="cw" inputmode="decimal" value="${esc(d.cookedWeight)}" placeholder="leer = Summe der Zutaten"></div>
       <div class="hint" style="padding-top:0">Nach dem Kochen oder Backen wiegen. Bei Shake oder Salat einfach leer lassen.</div>
       <div class="sumline" id="rsum">${recipeSummary(d)}</div>
+      ${d.fromDay ? `<label class="repl"><input type="checkbox" id="rrepl" ${d.replace ? 'checked' : ''}> Heute durch das Rezept ersetzen<small>Die ${d.fromDay.ids.length} Einträge werden zu einem Eintrag – Nährwerte bleiben gleich.</small></label>` : ''}
       ${d.id ? `<div class="hint" style="padding-top:0" id="rrest">${d.reset ? 'Wird als <b>neu zubereitet</b> gespeichert: wieder voll.' : `Rest: ${n0(rest)} g`}</div>` : ''}
       <button class="btn" data-a="recipe-save">Speichern</button>
       ${d.id ? `<button class="btn light" data-a="recipe-reset">Neu zubereitet (wieder voll)</button>
@@ -1507,6 +1516,7 @@ SHEETS.recipe = (sh) => {
     after: () => {
       $('#rname').addEventListener('input', (ev) => { d.name = ev.target.value; });
       $('#rcat').addEventListener('change', (ev) => { d.category = ev.target.value; });
+      if ($('#rrepl')) $('#rrepl').addEventListener('change', (ev) => { d.replace = ev.target.checked; });
       $('#cw').addEventListener('input', (ev) => { d.cookedWeight = ev.target.value; $('#rsum').innerHTML = recipeSummary(d); });
       document.querySelectorAll('[data-ig]').forEach((inp) => inp.addEventListener('input', () => {
         d.ingredients[Number(inp.dataset.ig)].grams = inp.value;
@@ -1540,9 +1550,24 @@ async function recipeSave(sh) {
   const idx = S.recipes.findIndex((r) => r.id === saved.id);
   if (idx >= 0) S.recipes.splice(idx, 1);
   S.recipes.unshift(saved);
+  if (d.fromDay && d.replace) {
+    // Einzeleinträge durch einen Rezept-Eintrag ersetzen (gleiche Nährwerte)
+    const { per100, sugarClass } = recipeTotals(saved);
+    const v = scale(per100, cw);
+    const entry = await guarded(() => api('entry_add', { day: d.fromDay.day, slot: d.fromDay.slot, name: saved.name, grams: r1(cw), ...v, sugarClass, foodId: null, recipeId: saved.id }));
+    if (entry) {
+      S.entries.push(entry);
+      saved.consumedG = (Number(saved.consumedG) || 0) + r1(cw);
+      for (const id of d.fromDay.ids) {
+        const ok = await guarded(() => api('entry_delete', { id }));
+        if (ok) S.entries = S.entries.filter((x) => x.id !== id);
+      }
+    }
+  }
+  S.sel = null;
   closeAllSheets();
   render();
-  toast('Rezept gespeichert');
+  toast(d.fromDay && d.replace ? 'Rezept gespeichert und heute übernommen' : 'Rezept gespeichert');
 }
 
 /* ---------- Aktionen (Event-Delegation) ---------- */
@@ -1591,6 +1616,25 @@ document.addEventListener('click', async (ev) => {
     }
 
     case 'entry-del': await deleteEntry(el.dataset.id); break;
+    case 'sel-start': S.sel = { day: dayKey(S.dayOffset), slot: el.dataset.slot, ids: [] }; render(); break;
+    case 'sel-cancel': S.sel = null; render(); break;
+    case 'entry-sel': {
+      const id = el.dataset.id;
+      S.sel.ids = S.sel.ids.includes(id) ? S.sel.ids.filter((x) => x !== id) : S.sel.ids.concat(id);
+      render(); break;
+    }
+    case 'sel-recipe': {
+      const es = S.sel.ids.map((id) => S.entries.find((x) => x.id === id)).filter(Boolean);
+      if (!es.length) break;
+      const per = (e, k) => { const g = Number(e.grams) || 0; return g > 0 ? r2((Number(e[k]) || 0) / g * 100) : 0; };
+      const ingredients = es.map((e) => ({
+        name: e.name, grams: strNum(e.grams),
+        kcal: per(e, 'kcal'), protein: per(e, 'protein'), carbs: per(e, 'carbs'), fat: per(e, 'fat'), sugar: per(e, 'sugar'),
+        fiber: per(e, 'fiber'), satFat: per(e, 'sat_fat'), salt: per(e, 'salt'), freeSugar: per(e, 'free_sugar'), sugarClass: e.sugar_class || 'n',
+      }));
+      openSheet({ type: 'recipe', draft: { id: null, name: '', category: '', consumedG: 0, reset: false, cookedWeight: '', ingredients, fromDay: { day: S.sel.day, slot: S.sel.slot, ids: es.map((e) => e.id) }, replace: true } });
+      break;
+    }
     case 'entry-edit': {
       const e = S.entries.find((x) => x.id === el.dataset.id);
       if (e) openEntryEdit(e);
