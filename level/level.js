@@ -39,7 +39,19 @@ function hist(key, color, today) {
 const n0 = (v) => Math.round(Number(v) || 0).toLocaleString('de-DE');
 const sgn = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + n0(Math.abs(v));
 const val = (d, k) => { const x = S.m?.[d]?.[k]; return x == null ? null : Number(x); };
-function burn(d) { const a = val(d, 'energy_active_kcal'); const r = val(d, 'energy_rest_kcal'); return a == null && r == null ? null : (a || 0) + (r || 0); }
+// Grundumsatz: Mifflin-St Jeor (Mann) mit dem zuletzt eingetragenen Gewicht – oder fester Wert.
+// Health-Ruheenergie wird nicht genutzt: zwei Uhren schreiben parallel und verdoppeln sie.
+const BMR_KEY = 'lv_bmr';
+function bmrCfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(BMR_KEY) || '{}') || {}; } catch (e) { /* egal */ }
+  return { mode: c.mode || 'formel', h: c.h || 190, age: c.age || 49, ageYear: c.ageYear || 2026, fixed: c.fixed || 2200 }; }
+function setBmrCfg(c) { try { localStorage.setItem(BMR_KEY, JSON.stringify(c)); } catch (e) { /* egal */ } }
+function weightOn(d) { const w = series('weight_kg'); let x = w[0]?.v ?? null; for (const e of w) { if (e.d <= d) x = e.v; else break; } return x; }
+function bmr(d) { const c = bmrCfg(); if (c.mode === 'fest') return c.fixed;
+  const kg = weightOn(d); if (kg == null) return c.fixed;
+  const age = c.age + (Number(d.slice(0, 4)) - c.ageYear);
+  return 10 * kg + 6.25 * c.h - 5 * age + 5; }
+function dayShare(d) { if (d !== dayKey(0)) return 1; const n = new Date(); return (n.getHours() * 60 + n.getMinutes()) / 1440; }
+function burn(d) { const a = val(d, 'energy_active_kcal'); return a == null ? null : a + bmr(d) * dayShare(d); }
 function bal(d) { const e = S.eat?.[d]; const b = burn(d); return e > 0 && b > 0 ? { eat: e, burn: b, bal: e - b } : null; }
 const balCls = (v) => (v <= 0 ? 'def' : 'sur');
 function energyCard(today) {
@@ -60,8 +72,20 @@ function energyCard(today) {
     <div class="kv"><span>Gestern</span><span>${y ? `<b class="${balCls(y.bal)}">${sgn(y.bal)}</b><small>${n0(y.eat)} / ${n0(y.burn)}</small>` : '–'}</span></div>
     <div class="kv muted"><span>Heute bisher</span><span>${t.burn ? `<b>${sgn(t.eat - t.burn)}</b><small>${n0(t.eat)} / ${n0(t.burn)}</small>` : '–'}</span></div>
     <div class="balhist">${bars}</div><div class="histx"><span>${fmt(days[0])}</span><span>${fmt(days[days.length - 1])}</span></div>
-    <div class="note" style="margin-top:8px">Gegessen aus Yazino, verbraucht = Aktive Energie + Ruheenergie (Apple Watch, Schätzung). Grün = Defizit.</div>
+    <div class="note" style="margin-top:8px">Gegessen aus Yazino, verbraucht = Aktive Energie (Watch) + Grundumsatz. Grün = Defizit.</div>
+    ${bmrBox(today)}
   </div>`;
+}
+function bmrBox(today) {
+  const c = bmrCfg(); const kg = weightOn(today); const age = c.age + (Number(today.slice(0, 4)) - c.ageYear);
+  const info = c.mode === 'fest' ? 'fester Wert' : kg == null ? 'fester Wert (noch kein Gewicht)' : `Mifflin-St Jeor · ${c.h} cm, ${age} J., ${String(kg).replace('.', ',')} kg`;
+  return `<div class="bmr"><div class="kv"><span>Grundumsatz</span><span><b>${n0(bmr(today))}</b><small>kcal/Tag</small></span></div>
+    <div class="note">${info} <button class="link" data-a="bmr-toggle">${S.bmrOpen ? 'fertig' : 'ändern'}</button></div>
+    ${S.bmrOpen ? `<div class="bform">
+      <div class="seg"><button data-a="bmr-mode" data-v="formel" class="${c.mode === 'formel' ? 'on' : ''}">Formel</button><button data-a="bmr-mode" data-v="fest" class="${c.mode === 'fest' ? 'on' : ''}">Fester Wert</button></div>
+      ${c.mode === 'formel' ? `<label>Größe (cm)<input id="bmr-h" inputmode="numeric" value="${c.h}"></label><label>Alter<input id="bmr-age" inputmode="numeric" value="${age}"></label>`
+        : `<div class="step"><button data-a="bmr-fix" data-v="-50">−</button><b>${n0(c.fixed)}</b><button data-a="bmr-fix" data-v="50">+</button></div>`}
+    </div>` : ''}</div>`;
 }
 function series(k) { return Object.keys(S.m || {}).sort().filter((d) => val(d, k) != null).map((d) => ({ d, v: val(d, k) })); }
 function bodyCard(today) {
@@ -146,9 +170,20 @@ async function load() {
   catch (e) { S.error = e.message; S.m = S.m || {}; }
   render();
 }
+document.addEventListener('change', (ev) => {
+  if (ev.target.id !== 'bmr-h' && ev.target.id !== 'bmr-age') return;
+  const c = bmrCfg(); const v = parseInt(ev.target.value, 10);
+  if (ev.target.id === 'bmr-h' && v >= 120 && v <= 230) c.h = v;
+  if (ev.target.id === 'bmr-age' && v >= 14 && v <= 100) { c.age = v; c.ageYear = new Date().getFullYear(); }
+  setBmrCfg(c); render();
+});
 document.addEventListener('click', async (ev) => {
   const a = ev.target.closest('[data-a]');
   if (a) {
+    const c = bmrCfg();
+    if (a.dataset.a === 'bmr-toggle') { S.bmrOpen = !S.bmrOpen; render(); return; }
+    if (a.dataset.a === 'bmr-mode') { c.mode = a.dataset.v; setBmrCfg(c); render(); return; }
+    if (a.dataset.a === 'bmr-fix') { c.fixed = Math.max(1200, Math.min(3500, c.fixed + Number(a.dataset.v))); setBmrCfg(c); render(); return; }
     if (a.dataset.a === 'body-open') { S.bodyForm = { d: dayKey(0) }; render(); document.getElementById('body')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => document.getElementById('bf-w')?.focus(), 300); return; }
     if (a.dataset.a === 'body-cancel') { S.bodyForm = null; render(); return; }
     if (a.dataset.a === 'body-save') {
