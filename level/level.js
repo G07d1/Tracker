@@ -136,7 +136,7 @@ function render() {
         <div class="s">${esc(LV.text(l))}</div>
         <div class="ringrow">${ring(l?.recovery ?? null, 'var(--rec)', 'Erholung')}${ring(l?.sleep ?? null, 'var(--sleep)', 'Schlaf')}</div>
       </div>
-      <a class="btn-sync" href="shortcuts://run-shortcut?name=${encodeURIComponent('Health → Level')}">↻ Health holen</a>
+      <a class="btn-sync" href="shortcuts://run-shortcut?name=${encodeURIComponent('Health Level')}">↻ Health holen</a>
       ${reminders(today)}
       ${l ? `<div class="card">
         <div class="sec">Woher die Zahlen kommen</div>

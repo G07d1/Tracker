@@ -1,4 +1,4 @@
-#define name Health → Level
+#define name Health Level
 #define color blue
 #define glyph heart
 #include 'actions/web'

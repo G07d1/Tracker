@@ -1,4 +1,4 @@
-# Kurzbefehl „Health → Level“
+# Kurzbefehl „Health Level“
 
 Liest Schlaf, HRV und Ruhepuls aus Apple Health und schickt sie an Level.
 Die Auswertung (Tage, Überschneidungen, Schnitt) macht der Server, der Kurzbefehl schickt nur Rohdaten.
@@ -12,7 +12,7 @@ Quelle: `health-level.cherri` (liegt hier im Ordner `level/`).
 1. In der Cherri-App eine neue Datei anlegen und den Inhalt von `health-level.cherri` einfügen.
 2. `DEINE_PIN` durch deine PIN ersetzen.
 3. App frisch öffnen und **direkt Export** (wie beim Yazino-Kurzbefehl: vorher „Compile“ führt zum Fehler „Duplicate declaration“).
-4. Kurzbefehl importieren. Er heißt automatisch **Health → Level** – den Namen so lassen, der Knopf in Level ruft ihn darüber auf.
+4. Kurzbefehl importieren. Er heißt automatisch **Health Level** – den Namen so lassen, der Knopf in Level ruft ihn darüber auf.
 
 ### Das Einzige von Hand: fünfmal den Typ wählen
 Cherri kann den Typ von „Health-Messungen suchen“ nicht setzen. Im Kurzbefehl gibt es fünf solche Aktionen.
@@ -38,7 +38,7 @@ Beim ersten Start fragt das iPhone nach Health-Zugriff: alles erlauben. Danach L
 Kurzbefehle → **Automation** → **„+“**
 1. **Fokus** → **Ruhezeit** → **„Bei Deaktivierung“**
 2. **Sofort ausführen** wählen, „Bei Ausführung benachrichtigen“ aus
-3. **Weiter** → Aktion **„Kurzbefehl ausführen“** → *Health → Level*
+3. **Weiter** → Aktion **„Kurzbefehl ausführen“** → *Health Level*
 
 Dein Scriptable-Setup schaltet die Ruhezeit passend zur Schicht aus – genau dann holt sich Level die Nacht.
 
@@ -47,5 +47,5 @@ Dein Scriptable-Setup schaltet die Ruhezeit passend zur Schicht aus – genau da
 ## Wenn etwas nicht klappt
 - **„Name oder PIN falsch“**: PIN in der Cherri-Datei bzw. in der ersten Text-Aktion prüfen.
 - **In Level steht nichts**: Typ und Filter der drei Health-Suchen prüfen.
-- **Knopf in Level tut nichts**: Name des Kurzbefehls muss exakt `Health → Level` sein.
+- **Knopf in Level tut nichts**: Name des Kurzbefehls muss exakt `Health Level` sein.
 - Zum Prüfen: hinter „Inhalte von URL abrufen“ kurz „Ergebnis anzeigen“ einfügen und Screenshot an Claude schicken.
