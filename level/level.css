@@ -1,5 +1,5 @@
 .back { display: inline-block; color: var(--muted); font-size: 14px; font-weight: 600; padding: 4px 0; margin-bottom: 2px; }
-.card + .card { margin-top: 12px; }
+.card + .card, .card + #body, #body + .card { margin-top: 12px; }
 .sec { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 10px; }
 .kv { display: flex; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .kv:last-child { border: 0; }
