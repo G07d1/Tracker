@@ -62,12 +62,11 @@ for probe3 in rhrProben {
 }
 @rhr = joinText(@rhrListe, "\n")
 
-// 4) Aktive Energie: nach dem Import Typ „Aktive Energie“, Gruppieren nach „Tag“, Einheit „kcal“
+// 4) Aktive Energie: nach dem Import Typ „Aktive Energie“, Gruppieren nach „Tag“, Einheit „kcal“, Startdatum letzte 14 Tage, Beschränken AUS
 const aktivProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
-    "WFContentItemLimitEnabled": true,
-    "WFContentItemLimitNumber": 15
+    "WFContentItemLimitEnabled": false
 })
 @aktivListe = []
 for probe4 in aktivProben {
@@ -78,12 +77,11 @@ for probe4 in aktivProben {
 }
 @aktiv = joinText(@aktivListe, "\n")
 
-// 5) Ruheenergie: nach dem Import Typ „Ruheenergie“, Gruppieren nach „Tag“, Einheit „kcal“
+// 5) Ruheenergie: nach dem Import Typ „Ruheenergie“, Gruppieren nach „Tag“, Einheit „kcal“, Startdatum letzte 14 Tage, Beschränken AUS
 const ruheProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
-    "WFContentItemLimitEnabled": true,
-    "WFContentItemLimitNumber": 15
+    "WFContentItemLimitEnabled": false
 })
 @ruheListe = []
 for probe5 in ruheProben {

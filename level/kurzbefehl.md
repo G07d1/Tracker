@@ -23,8 +23,8 @@ Bei jeder: auf **„Typ ist Steps“** tippen und den Typ auswählen. Den Rest (
 | 1. *schlafProben* | **Schlaf** | – |
 | 2. *hrvProben* | **Herzfrequenzvariabilität** | – |
 | 3. *rhrProben* | **Ruheherzfrequenz** | – |
-| 4. *aktivProben* | **Aktive Energie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“ |
-| 5. *ruheProben* | **Ruheenergie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“ |
+| 4. *aktivProben* | **Aktive Energie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“, **Beschränken aus** |
+| 5. *ruheProben* | **Ruheenergie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“, **Beschränken aus** |
 
 Kein Datumsfilter nötig: Der Kurzbefehl nimmt automatisch die neuesten Einträge (ca. 2 Wochen), der Server wertet aus.
 Die Aktionen „Variable probe auf Objekt wiederholen festlegen“ sind von Cherri und dürfen bleiben.
