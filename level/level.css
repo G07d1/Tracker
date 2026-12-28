@@ -20,3 +20,25 @@
 .note { color: var(--muted); font-size: 13px; line-height: 1.45; }
 .btn-sync { display: block; text-align: center; margin: 12px 0; background: var(--card); box-shadow: var(--shadow); border-radius: 14px; padding: 13px; font-weight: 700; font-size: 15px; }
 .btn-sync:active { transform: scale(.98); }
+.bal-big { font-size: 30px; font-weight: 800; letter-spacing: -.5px; }
+.bal-big small { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.def { color: #16a34a; } .sur { color: #ea580c; }
+.kv b.def, .kv b.sur { font-weight: 800; }
+.kv.muted { opacity: .6; }
+.balhist { display: flex; gap: 3px; height: 80px; margin-top: 12px; position: relative; border-top: 0; }
+.balhist::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--line); }
+.balhist div { flex: 1; position: relative; }
+.balhist i { position: absolute; left: 0; right: 0; border-radius: 3px; }
+.balhist i.def { background: #16a34a; } .balhist i.sur { background: #ea580c; }
+.balhist i.none { top: 50%; height: 2px; background: var(--soft); }
+.remind { display: block; width: 100%; text-align: left; padding-right: 100px !important; background: #fff7ed; color: #9a3412; border-radius: 14px; padding: 12px 14px; font-size: 14px; font-weight: 650; margin-bottom: 12px; line-height: 1.5; position: relative; }
+.remind span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-weight: 800; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .remind { background: rgba(234, 88, 12, .15); color: #fdba74; } }
+:root[data-theme="dark"] .remind { background: rgba(234, 88, 12, .15); color: #fdba74; }
+.btn-light { display: block; width: 100%; background: var(--soft); border-radius: 12px; padding: 11px; font-weight: 700; margin-top: 10px; }
+.bform { display: grid; gap: 8px; margin-top: 10px; }
+.bform label { font-size: 13px; color: var(--muted); font-weight: 600; display: grid; gap: 4px; }
+.bform input { background: var(--soft); border-radius: 10px; padding: 11px; font-size: 16px; color: var(--ink); width: 100%; }
+.brow { display: flex; gap: 8px; }
+.brow button { flex: 1; background: var(--soft); border-radius: 12px; padding: 12px; font-weight: 700; }
+.brow .pri { background: var(--ink); color: var(--bg); }

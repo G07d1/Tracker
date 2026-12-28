@@ -5,8 +5,8 @@
 #include 'actions/calendar'
 #include 'actions/text'
 
-// Level: Schlaf, HRV und Ruhepuls aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
-// Nach dem Import nur bei den drei Aktionen „Health-Messwerte suchen“ den Typ wählen, siehe kurzbefehl.md.
+// Level: Schlaf, HRV, Ruhepuls und Energie (aktiv + Ruhe) aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
+// Nach dem Import bei den fünf Aktionen „Health-Messwerte suchen“ den Typ wählen, siehe kurzbefehl.md.
 @pin = "DEINE_PIN"
 @key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
 
@@ -62,7 +62,39 @@ for probe3 in rhrProben {
 }
 @rhr = joinText(@rhrListe, "\n")
 
-// 4) an Level schicken
+// 4) Aktive Energie: nach dem Import Typ „Aktive Energie“, Gruppieren nach „Tag“, Einheit „kcal“
+const aktivProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemSortProperty": "Start Date",
+    "WFContentItemSortOrder": "Latest First",
+    "WFContentItemLimitEnabled": true,
+    "WFContentItemLimitNumber": 15
+})
+@aktivListe = []
+for probe4 in aktivProben {
+    const a1 = healthDetail(RepeatItem, "Start Date")
+    const a2 = healthDetail(RepeatItem, "Value")
+    const a1t = formatDate(a1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
+    @aktivListe += "{a1t}|{a2}"
+}
+@aktiv = joinText(@aktivListe, "\n")
+
+// 5) Ruheenergie: nach dem Import Typ „Ruheenergie“, Gruppieren nach „Tag“, Einheit „kcal“
+const ruheProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemSortProperty": "Start Date",
+    "WFContentItemSortOrder": "Latest First",
+    "WFContentItemLimitEnabled": true,
+    "WFContentItemLimitNumber": 15
+})
+@ruheListe = []
+for probe5 in ruheProben {
+    const e1 = healthDetail(RepeatItem, "Start Date")
+    const e2 = healthDetail(RepeatItem, "Value")
+    const e1t = formatDate(e1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
+    @ruheListe += "{e1t}|{e2}"
+}
+@ruhe = joinText(@ruheListe, "\n")
+
+// 6) an Level schicken
 @res = jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
     "p_name": "Markus",
     "p_pin": "{@pin}",
@@ -71,6 +103,8 @@ for probe3 in rhrProben {
         "sleep": "{@schlaf}",
         "hrv": "{@hrv}",
         "rhr": "{@rhr}",
+        "active": "{@aktiv}",
+        "rest": "{@ruhe}",
         "tage": "14"
     }
 }, {

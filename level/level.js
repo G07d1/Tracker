@@ -35,6 +35,63 @@ function hist(key, color, today) {
   return `<div class="hist">${bars}</div><div class="histx"><span>${fmt(days[0])}</span><span>${fmt(days[13])}</span></div>`;
 }
 
+// ---------- Energiebilanz & Körper ----------
+const n0 = (v) => Math.round(Number(v) || 0).toLocaleString('de-DE');
+const sgn = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + n0(Math.abs(v));
+const val = (d, k) => { const x = S.m?.[d]?.[k]; return x == null ? null : Number(x); };
+function burn(d) { const a = val(d, 'energy_active_kcal'); const r = val(d, 'energy_rest_kcal'); return a == null && r == null ? null : (a || 0) + (r || 0); }
+function bal(d) { const e = S.eat?.[d]; const b = burn(d); return e > 0 && b > 0 ? { eat: e, burn: b, bal: e - b } : null; }
+const balCls = (v) => (v <= 0 ? 'def' : 'sur');
+function energyCard(today) {
+  const days = []; for (let i = 14; i >= 1; i--) days.push(LV.addDays(today, -i));
+  const has = days.some((d) => burn(d) != null) || burn(today) != null;
+  if (!has) return `<div class="card"><div class="sec">Energiebilanz</div><div class="note">Noch keine Verbrauchsdaten – die kommen mit dem neuen Kurzbefehl (Aktive Energie + Ruheenergie).</div></div>`;
+  const last7 = days.slice(-7).map(bal).filter(Boolean);
+  const avg = (k) => last7.reduce((a, x) => a + x[k], 0) / last7.length;
+  const y = bal(days[days.length - 1]); const t = { eat: S.eat?.[today] || 0, burn: burn(today) };
+  const max = Math.max(300, ...days.map((d) => Math.abs(bal(d)?.bal || 0)));
+  const bars = days.map((d) => { const b = bal(d); if (!b) return '<div><i class="none"></i></div>';
+    const h = Math.max(3, Math.abs(b.bal) / max * 50);
+    return `<div title="${fmt(d)}: ${sgn(b.bal)} kcal"><i class="${balCls(b.bal)}" style="height:${h}%;${b.bal <= 0 ? 'top:50%' : `bottom:50%`}"></i></div>`; }).join('');
+  return `<div class="card">
+    <div class="sec">Energiebilanz</div>
+    ${last7.length ? `<div class="bal-big ${balCls(avg('bal'))}">${sgn(avg('bal'))} <small>kcal/Tag · Ø ${last7.length} Tag${last7.length === 1 ? '' : 'e'}</small></div>
+      <div class="note" style="margin:2px 0 8px">${avg('bal') <= 0 ? 'Defizit' : 'Überschuss'} · gegessen Ø ${n0(avg('eat'))} · verbraucht Ø ${n0(avg('burn'))}</div>` : '<div class="note">Für den Schnitt fehlen noch Tage mit Essen und Verbrauch.</div>'}
+    <div class="kv"><span>Gestern</span><span>${y ? `<b class="${balCls(y.bal)}">${sgn(y.bal)}</b><small>${n0(y.eat)} / ${n0(y.burn)}</small>` : '–'}</span></div>
+    <div class="kv muted"><span>Heute bisher</span><span>${t.burn ? `<b>${sgn(t.eat - t.burn)}</b><small>${n0(t.eat)} / ${n0(t.burn)}</small>` : '–'}</span></div>
+    <div class="balhist">${bars}</div><div class="histx"><span>${fmt(days[0])}</span><span>${fmt(days[days.length - 1])}</span></div>
+    <div class="note" style="margin-top:8px">Gegessen aus Yazino, verbraucht = Aktive Energie + Ruheenergie (Apple Watch, Schätzung). Grün = Defizit.</div>
+  </div>`;
+}
+function series(k) { return Object.keys(S.m || {}).sort().filter((d) => val(d, k) != null).map((d) => ({ d, v: val(d, k) })); }
+function bodyCard(today) {
+  const w = series('weight_kg'); const c = series('waist_cm');
+  const line = (arr, unit, step) => { if (!arr.length) return '–'; const l = arr[arr.length - 1]; const f = arr[0];
+    const diff = arr.length > 1 ? l.v - f.v : null;
+    return `<b>${String(l.v).replace('.', ',')} ${unit}</b><small>${fmt(l.d)}${diff != null ? ` · ${diff > 0 ? '+' : diff < 0 ? '−' : '±'}${String(Math.round(Math.abs(diff) * 10) / 10).replace('.', ',')} seit ${fmt(f.d)}` : ''}</small>`; };
+  const f = S.bodyForm;
+  return `<div class="card">
+    <div class="sec">Gewicht &amp; Bauchumfang</div>
+    <div class="kv"><span>Gewicht</span><span>${line(w, 'kg')}</span></div>
+    <div class="kv"><span>Bauchumfang</span><span>${line(c, 'cm')}</span></div>
+    ${f ? `<div class="bform">
+      <label>Datum<input type="date" id="bf-d" value="${f.d}" max="${today}"></label>
+      <label>Gewicht (kg)<input id="bf-w" inputmode="decimal" placeholder="z. B. 95,4"></label>
+      <label>Bauchumfang (cm)<input id="bf-c" inputmode="decimal" placeholder="optional"></label>
+      <div class="brow"><button data-a="body-cancel">Abbrechen</button><button class="pri" data-a="body-save">Speichern</button></div>
+    </div>` : '<button class="btn-light" data-a="body-open">＋ Eintragen</button>'}
+    <div class="note" style="margin-top:8px">Am besten morgens, ausgeschlafen und vor dem Frühstück.</div>
+  </div>`;
+}
+function reminders(today) {
+  const out = [];
+  const lw = series('weight_kg').pop(); const lc = series('waist_cm').pop();
+  const ago = (d) => Math.round((new Date(`${today}T12:00`) - new Date(`${d}T12:00`)) / 864e5);
+  if (!lw || ago(lw.d) >= 7) out.push(`⚖️ Gewicht ${lw ? `zuletzt vor ${ago(lw.d)} Tagen` : 'noch nie'} eingetragen`);
+  if (!lc || ago(lc.d) >= 14) out.push(`📏 Bauchumfang ${lc ? `zuletzt vor ${ago(lc.d)} Tagen` : 'noch nie'} gemessen`);
+  return out.length ? `<button class="remind" data-a="body-open">${out.join('<br>')}<span>Eintragen ›</span></button>` : '';
+}
+
 function render() {
   const app = $('#app');
   if (!S.login) { app.innerHTML = '<div class="wrap"><a class="back" href="../">‹ Cockpit</a><h1>Level</h1><div class="card note">Bitte zuerst im Cockpit anmelden.</div></div>'; return; }
@@ -56,6 +113,7 @@ function render() {
         <div class="ringrow">${ring(l?.recovery ?? null, 'var(--rec)', 'Erholung')}${ring(l?.sleep ?? null, 'var(--sleep)', 'Schlaf')}</div>
       </div>
       <a class="btn-sync" href="shortcuts://run-shortcut?name=${encodeURIComponent('Health → Level')}">↻ Health holen</a>
+      ${reminders(today)}
       ${l ? `<div class="card">
         <div class="sec">Woher die Zahlen kommen</div>
         <div class="kv"><span>HRV</span><span><b>${l.hrv != null ? Math.round(l.hrv) + ' ms' : '–'}</b><small>${l.hrvAvg ? 'Ø ' + Math.round(l.hrvAvg) : ''}</small></span></div>
@@ -65,6 +123,8 @@ function render() {
         <div class="legend">${st.map((x) => `<span style="--c:${x[2]}">${x[0]} ${LV.hm(x[1])}</span>`).join('')}</div>` : ''}
         <div class="note" style="margin-top:10px">Ø = dein Schnitt der 30 Tage davor. Erholung: HRV 50 %, Ruhepuls 30 %, Schlaf 20 %.</div>
       </div>` : ''}
+      ${energyCard(today)}
+      <div id="body">${bodyCard(today)}</div>
       <div class="card">
         <div class="sec">Erholung · 14 Tage</div>${hist('recovery', 'var(--rec)', today)}
       </div>
@@ -79,11 +139,29 @@ function render() {
 }
 
 async function load() {
-  try { S.m = LV.byDay(await api('level_load', { from: dayKey(-45), to: dayKey(0) })); S.error = ''; }
+  try {
+    const [m, st] = await Promise.all([api('level_load', { from: dayKey(-120), to: dayKey(0) }), api('stats', { from: dayKey(-15), to: dayKey(0) }).catch(() => [])]);
+    S.m = LV.byDay(m); S.eat = {}; (st || []).forEach((r) => { S.eat[r.day] = Number(r.kcal) || 0; }); S.error = '';
+  }
   catch (e) { S.error = e.message; S.m = S.m || {}; }
   render();
 }
-document.addEventListener('click', (ev) => {
+document.addEventListener('click', async (ev) => {
+  const a = ev.target.closest('[data-a]');
+  if (a) {
+    if (a.dataset.a === 'body-open') { S.bodyForm = { d: dayKey(0) }; render(); document.getElementById('body')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => document.getElementById('bf-w')?.focus(), 300); return; }
+    if (a.dataset.a === 'body-cancel') { S.bodyForm = null; render(); return; }
+    if (a.dataset.a === 'body-save') {
+      const num = (id) => { const v = parseFloat(String(document.getElementById(id).value).replace(',', '.')); return Number.isFinite(v) ? v : null; };
+      const d = document.getElementById('bf-d').value || dayKey(0); const w = num('bf-w'); const c = num('bf-c');
+      if (w == null && c == null) { alert('Bitte Gewicht oder Bauchumfang eintragen.'); return; }
+      if ((w != null && (w < 30 || w > 250)) || (c != null && (c < 40 || c > 200))) { alert('Der Wert sieht nicht plausibel aus.'); return; }
+      const rows = []; if (w != null) rows.push({ day: d, key: 'weight_kg', value: w }); if (c != null) rows.push({ day: d, key: 'waist_cm', value: c });
+      a.disabled = true;
+      try { await api('health_put', { rows }); S.bodyForm = null; await load(); } catch (e) { a.disabled = false; alert(e.message); }
+      return;
+    }
+  }
   const b = ev.target.closest('[data-need]'); if (!b) return;
   LV.setSleepNeed(Math.max(240, Math.min(720, LV.sleepNeed() + Number(b.dataset.need)))); render();
 });

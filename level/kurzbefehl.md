@@ -14,15 +14,17 @@ Quelle: `health-level.cherri` (liegt hier im Ordner `level/`).
 3. App frisch öffnen und **direkt Export** (wie beim Yazino-Kurzbefehl: vorher „Compile“ führt zum Fehler „Duplicate declaration“).
 4. Kurzbefehl importieren. Er heißt automatisch **Health → Level** – den Namen so lassen, der Knopf in Level ruft ihn darüber auf.
 
-### Das Einzige von Hand: dreimal den Typ wählen
-Cherri kann den Typ von „Health-Messwerte suchen“ nicht setzen. Im Kurzbefehl gibt es drei solche Aktionen.
-Bei jeder: aufs Feld hinter „Health-Messwerte“ tippen und den Typ auswählen.
+### Das Einzige von Hand: fünfmal den Typ wählen
+Cherri kann den Typ von „Health-Messungen suchen“ nicht setzen. Im Kurzbefehl gibt es fünf solche Aktionen.
+Bei jeder: auf **„Typ ist Steps“** tippen und den Typ auswählen. Den Rest (Startdatum, Neueste zuerst, Beschränken) so lassen.
 
-| Aktion (von oben) | Typ |
-|---|---|
-| 1. *schlafProben* | **Schlafanalyse** |
-| 2. *hrvProben* | **Herzfrequenzvariabilität** |
-| 3. *rhrProben* | **Ruheherzfrequenz** |
+| Aktion (von oben) | Typ | zusätzlich |
+|---|---|---|
+| 1. *schlafProben* | **Schlaf** | – |
+| 2. *hrvProben* | **Herzfrequenzvariabilität** | – |
+| 3. *rhrProben* | **Ruheherzfrequenz** | – |
+| 4. *aktivProben* | **Aktive Energie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“ |
+| 5. *ruheProben* | **Ruheenergie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“ |
 
 Kein Datumsfilter nötig: Der Kurzbefehl nimmt automatisch die neuesten Einträge (ca. 2 Wochen), der Server wertet aus.
 Die Aktionen „Variable probe auf Objekt wiederholen festlegen“ sind von Cherri und dürfen bleiben.
