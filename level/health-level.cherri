@@ -10,7 +10,7 @@
 @pin = "DEINE_PIN"
 @key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
 
-action 'properties.health.quantity' healthDetail(variable sample: 'WFInput', text detail: 'WFContentItemPropertyName')
+action 'properties.health.quantity' lvDetail(variable sample: 'WFInput', text detail: 'WFContentItemPropertyName')
 
 // 1) Schlaf: nach dem Import nur Typ „Schlafanalyse“ wählen (neueste 700 Einträge ≈ 2 Wochen)
 const schlafProben = rawAction("is.workflow.actions.filter.health.quantity", {
@@ -21,9 +21,9 @@ const schlafProben = rawAction("is.workflow.actions.filter.health.quantity", {
 })
 @schlafListe = []
 for probe in schlafProben {
-    const s1 = healthDetail(RepeatItem, "Start Date")
-    const s2 = healthDetail(RepeatItem, "End Date")
-    const s3 = healthDetail(RepeatItem, "Value")
+    const s1 = lvDetail(RepeatItem, "Start Date")
+    const s2 = lvDetail(RepeatItem, "End Date")
+    const s3 = lvDetail(RepeatItem, "Value")
     const s1t = formatDate(s1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     const s2t = formatDate(s2, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     @schlafListe += "{s1t}|{s2t}|{s3}"
@@ -39,8 +39,8 @@ const hrvProben = rawAction("is.workflow.actions.filter.health.quantity", {
 })
 @hrvListe = []
 for probe2 in hrvProben {
-    const h1 = healthDetail(RepeatItem, "Start Date")
-    const h2 = healthDetail(RepeatItem, "Value")
+    const h1 = lvDetail(RepeatItem, "Start Date")
+    const h2 = lvDetail(RepeatItem, "Value")
     const h1t = formatDate(h1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     @hrvListe += "{h1t}|{h2}"
 }
@@ -55,8 +55,8 @@ const rhrProben = rawAction("is.workflow.actions.filter.health.quantity", {
 })
 @rhrListe = []
 for probe3 in rhrProben {
-    const r1 = healthDetail(RepeatItem, "Start Date")
-    const r2 = healthDetail(RepeatItem, "Value")
+    const r1 = lvDetail(RepeatItem, "Start Date")
+    const r2 = lvDetail(RepeatItem, "Value")
     const r1t = formatDate(r1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     @rhrListe += "{r1t}|{r2}"
 }
@@ -70,8 +70,8 @@ const aktivProben = rawAction("is.workflow.actions.filter.health.quantity", {
 })
 @aktivListe = []
 for probe4 in aktivProben {
-    const a1 = healthDetail(RepeatItem, "Start Date")
-    const a2 = healthDetail(RepeatItem, "Value")
+    const a1 = lvDetail(RepeatItem, "Start Date")
+    const a2 = lvDetail(RepeatItem, "Value")
     const a1t = formatDate(a1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     @aktivListe += "{a1t}|{a2}"
 }
@@ -85,8 +85,8 @@ const ruheProben = rawAction("is.workflow.actions.filter.health.quantity", {
 })
 @ruheListe = []
 for probe5 in ruheProben {
-    const e1 = healthDetail(RepeatItem, "Start Date")
-    const e2 = healthDetail(RepeatItem, "Value")
+    const e1 = lvDetail(RepeatItem, "Start Date")
+    const e2 = lvDetail(RepeatItem, "Value")
     const e1t = formatDate(e1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     @ruheListe += "{e1t}|{e2}"
 }

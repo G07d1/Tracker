@@ -10,7 +10,7 @@
 @pin = "DEINE_PIN"
 @key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
 
-action 'properties.health.quantity' healthDetail(variable sample: 'WFInput', text detail: 'WFContentItemPropertyName')
+action 'properties.health.quantity' lvDetail(variable sample: 'WFInput', text detail: 'WFContentItemPropertyName')
 
 // 1) Gewicht: nach dem Import Typ „Gewicht“, Einheit „kg“, Startdatum letzte 60 Tage, Beschränken AUS, NICHT gruppieren
 const gewProben = rawAction("is.workflow.actions.filter.health.quantity", {
@@ -20,8 +20,8 @@ const gewProben = rawAction("is.workflow.actions.filter.health.quantity", {
 })
 @gewListe = []
 for probe1 in gewProben {
-    const gew1 = healthDetail(RepeatItem, "Start Date")
-    const gew2 = healthDetail(RepeatItem, "Value")
+    const gew1 = lvDetail(RepeatItem, "Start Date")
+    const gew2 = lvDetail(RepeatItem, "Value")
     const gew1t = formatDate(gew1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     @gewListe += "{gew1t}|{gew2}"
 }
@@ -35,8 +35,8 @@ const bauchProben = rawAction("is.workflow.actions.filter.health.quantity", {
 })
 @bauchListe = []
 for probe2 in bauchProben {
-    const bauch1 = healthDetail(RepeatItem, "Start Date")
-    const bauch2 = healthDetail(RepeatItem, "Value")
+    const bauch1 = lvDetail(RepeatItem, "Start Date")
+    const bauch2 = lvDetail(RepeatItem, "Value")
     const bauch1t = formatDate(bauch1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
     @bauchListe += "{bauch1t}|{bauch2}"
 }
