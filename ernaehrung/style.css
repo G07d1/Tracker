@@ -320,3 +320,11 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .water.slim { padding-top: 10px; padding-bottom: 10px; }
 .water.slim .t { font-size: 17px; font-weight: 750; }
 .water.slim .stepper button { padding: 9px 14px; }
+/* Tages- und Mahlzeit-Leiste: Knöpfe wie + Glas / + Flasche (Dez. 2026) */
+.days, .slot-tabs { background: var(--card); box-shadow: var(--shadow); border-radius: 16px; padding: 6px; gap: 6px; }
+.days button, .slot-tabs button { background: var(--soft); border-radius: 12px; color: var(--ink); font-weight: 650; }
+.days button.on, .slot-tabs button.on { background: var(--ink); color: var(--bg); box-shadow: none; }
+.slot-tabs button small { color: var(--muted); }
+.slot-tabs button.on small { color: var(--bg); opacity: .75; }
+.slot-tabs { gap: 5px; }
+.slot-tabs button { font-size: 12px; letter-spacing: -.2px; padding-left: 2px; padding-right: 2px; }
