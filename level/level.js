@@ -117,23 +117,24 @@ function tabKoerper(today) {
   const dw = diff(w); const dc = diff(c);
   const next = lc ? 14 - ago(today, lc.d) : 0;
   return `${bodyForm(today)}
-    <div class="card"><div class="chead"><div class="sec">Gewicht</div><button class="plus" data-a="body-open">＋</button></div>
+    <div class="card"><div class="chead"><div class="sec">Gewicht</div><a class="plus" href="x-apple-health://" aria-label="In Health eintragen">＋</a></div>
       ${lw ? `<div class="big">${dec(lw.v)} <small>kg · ${fmt(lw.d)}</small></div>
       ${dw != null ? `<div class="note">${dw > 0 ? '+' : dw < 0 ? '−' : '±'}${dec(Math.abs(dw))} kg seit ${fmt(w[0].d)} · noch ${dec(Math.max(0, lw.v - GOAL_KG))} kg bis zum Ziel</div>` : ''}
       ${weightChart(w, today)}` : '<div class="note">Noch kein Gewicht eingetragen.</div>'}
     </div>
-    <div class="card"><div class="chead"><div class="sec">Bauchumfang</div><button class="plus" data-a="body-open">＋</button></div>
+    <div class="card"><div class="chead"><div class="sec">Bauchumfang</div><a class="plus" href="x-apple-health://" aria-label="In Health eintragen">＋</a></div>
       ${lc ? `<div class="big">${dec(lc.v)} <small>cm · ${fmt(lc.d)}</small></div>
       <div class="note">${dc != null ? `${dc > 0 ? '+' : dc < 0 ? '−' : '±'}${dec(Math.abs(dc))} cm seit ${fmt(c[0].d)} · ` : ''}${next > 0 ? `nächste Messung in ${next} Tag${next === 1 ? '' : 'en'}` : 'Messung fällig'}</div>` : '<div class="note">Noch nicht gemessen.</div>'}
     </div>
-    <div class="card"><div class="sec">Grundumsatz</div>${bmrBox(today)}</div>`;
+    <div class="card"><div class="sec">Grundumsatz</div>${bmrBox(today)}</div>
+    <div class="note" style="padding:0 4px">＋ öffnet Health. Gewicht und Taillenumfang dort eintragen – Level holt sie beim nächsten ↻ oder um 12 Uhr. Am besten morgens vor dem Frühstück wiegen.</div>`;
 }
 function reminders(today) {
   const out = [];
   const lw = series('weight_kg').pop(); const lc = series('waist_cm').pop();
   if (!lw || ago(today, lw.d) >= 7) out.push(`⚖️ Gewicht fällig${lw ? ` – vor ${ago(today, lw.d)} Tagen` : ''}`);
   if (!lc || ago(today, lc.d) >= 14) out.push(`📏 Bauchumfang fällig${lc ? ` – vor ${ago(today, lc.d)} Tagen` : ''}`);
-  return out.length ? `<button class="pill" data-a="body-open"><span>${out.join('<br>')}</span><span>Eintragen ›</span></button>` : '';
+  return out.length ? `<a class="pill" href="x-apple-health://"><span>${out.join('<br>')}</span><span>In Health ›</span></a>` : '';
 }
 function trend(v, avg, higherIsGood) {
   if (v == null || !avg) return '';

@@ -1,0 +1,58 @@
+#define name Körper Level
+#define color blue
+#define glyph heart
+#include 'actions/web'
+#include 'actions/calendar'
+#include 'actions/text'
+
+// Level: Gewicht und Taillenumfang aus Apple Health an Level schicken. Wird am Ende von „Health Level“ aufgerufen.
+// Nach dem Import bei beiden Suchen Typ, Einheit und Startdatum wählen, siehe kurzbefehl.md.
+@pin = "DEINE_PIN"
+@key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
+
+action 'properties.health.quantity' healthDetail(variable sample: 'WFInput', text detail: 'WFContentItemPropertyName')
+
+// 1) Gewicht: nach dem Import Typ „Gewicht“, Einheit „kg“, Startdatum letzte 60 Tage, Beschränken AUS, NICHT gruppieren
+const gewProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemSortProperty": "Start Date",
+    "WFContentItemSortOrder": "Latest First",
+    "WFContentItemLimitEnabled": false
+})
+@gewListe = []
+for probe1 in gewProben {
+    const gew1 = healthDetail(RepeatItem, "Start Date")
+    const gew2 = healthDetail(RepeatItem, "Value")
+    const gew1t = formatDate(gew1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
+    @gewListe += "{gew1t}|{gew2}"
+}
+@gew = joinText(@gewListe, "\n")
+
+// 2) Taillenumfang: nach dem Import Typ „Taillenumfang“, Einheit „cm“, Startdatum letzte 60 Tage, Beschränken AUS, NICHT gruppieren
+const bauchProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemSortProperty": "Start Date",
+    "WFContentItemSortOrder": "Latest First",
+    "WFContentItemLimitEnabled": false
+})
+@bauchListe = []
+for probe2 in bauchProben {
+    const bauch1 = healthDetail(RepeatItem, "Start Date")
+    const bauch2 = healthDetail(RepeatItem, "Value")
+    const bauch1t = formatDate(bauch1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
+    @bauchListe += "{bauch1t}|{bauch2}"
+}
+@bauch = joinText(@bauchListe, "\n")
+
+// 3) an Level schicken
+@res = jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
+    "p_name": "Markus",
+    "p_pin": "{@pin}",
+    "p_action": "health_raw",
+    "p_data": {
+        "weight": "{@gew}",
+        "waist": "{@bauch}",
+        "tage": "0"
+    }
+}, {
+    "apikey": "{@key}",
+    "Authorization": "Bearer {@key}"
+})

@@ -49,3 +49,18 @@ Dein Scriptable-Setup schaltet die Ruhezeit passend zur Schicht aus – genau da
 - **In Level steht nichts**: Typ und Filter der drei Health-Suchen prüfen.
 - **Knopf in Level tut nichts**: Name des Kurzbefehls muss exakt `Health Level` sein.
 - Zum Prüfen: hinter „Inhalte von URL abrufen“ kurz „Ergebnis anzeigen“ einfügen und Screenshot an Claude schicken.
+
+---
+
+## Zweiter Kurzbefehl „Körper Level“ (Gewicht + Taillenumfang)
+Gewicht und Bauchumfang trägst du in **Health** ein; dieser Kurzbefehl schickt sie an Level. Er läuft am Ende von „Health Level“ mit – also bei ↻, um 12 Uhr und bei „Schlafen aus“.
+
+1. `koerper-level.cherri` in Cherri einfügen, `DEINE_PIN` durch deine PIN ersetzen, exportieren.
+2. Bei den zwei „Health-Messungen suchen“ einstellen:
+
+| Aktion (von oben) | Typ | zusätzlich |
+|---|---|---|
+| 1. *gewProben* | **Gewicht** | Einheit **kg**, Startdatum „letzten **60** Tage“, **nicht** gruppieren, Beschränken aus |
+| 2. *bauchProben* | **Taillenumfang** | Einheit **cm**, Startdatum „letzten **60** Tage“, **nicht** gruppieren, Beschränken aus |
+
+3. Im Kurzbefehl **„Health Level“** ganz unten eine Aktion **„Kurzbefehl ausführen“** → **„Körper Level“** anhängen.

@@ -81,3 +81,4 @@
 .card .step { gap: 8px; }
 .card .step button { width: 32px; height: 32px; font-size: 18px; }
 .card .step b { min-width: 0; font-size: 15px; }
+.note + .note, .card + .note { margin-top: 12px; }
