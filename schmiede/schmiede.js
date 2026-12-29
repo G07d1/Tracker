@@ -76,7 +76,8 @@ const planTitle = (p) => `${p.name} · ${p.block === 's' ? 'schwer' : 'moderat'}
 // Zeilen einer Übung: Aufwärmsätze + Arbeitssätze (bei „je Seite“ L/R)
 function rowsOf(e) {
   const rows = [];
-  (e.warm || []).forEach(([w, r], i) => rows.push({ key: `${e.k}|w|${i}|`, ex: e.k, warm: true, idx: i, side: '', label: `A${i + 1}`, w, r }));
+  // Einarmige Übungen: Aufwärmsätze je Seite (außer warmBoth, z. B. Wadenpresse beidbeinig)
+  (e.warm || []).forEach(([w, r], i) => (e.side && !e.warmBoth ? ['L', 'R'] : ['']).forEach((sd) => rows.push({ key: `${e.k}|w|${i}|${sd}`, ex: e.k, warm: true, idx: i, side: sd, label: `A${i + 1}${sd ? ` ${sd}` : ''}`, w, r })));
   for (let i = 1; i <= (e.sets || 2); i += 1) {
     (e.side ? ['L', 'R'] : ['']).forEach((sd) => rows.push({ key: `${e.k}|a|${i}|${sd}`, ex: e.k, warm: false, idx: i, side: sd, label: `${i}${sd ? ` ${sd}` : ''}` }));
   }
@@ -104,7 +105,7 @@ function fromServer(o) {
   const plan = planById(o.plan); if (!plan) return null;
   const t = { id: o.id, plan: o.plan, day: o.day, start: new Date(o.start).getTime(), ex: JSON.parse(JSON.stringify(plan.ex)), order: plan.ex.map((e) => e.k), vals: {}, done: {}, ids: {}, open: {}, rest: null };
   t.ex.forEach((e) => rowsOf(e).forEach((r) => {
-    const s = (o.sets || []).find((x) => x.ex === r.ex && !!x.warm === r.warm && x.idx === r.idx && (x.side || '') === r.side);
+    const s = (o.sets || []).find((x) => x.ex === r.ex && !!x.warm === r.warm && x.idx === r.idx && ((x.side || '') === r.side || (r.warm && r.side === 'L' && !x.side)));
     if (s) { t.vals[r.key] = { w: s.w, r: s.r }; t.done[r.key] = true; t.ids[r.key] = s.id; } else if (r.warm) t.vals[r.key] = { w: r.w, r: r.r };
     else { const l = lastRow(plan.id, r); t.vals[r.key] = { w: l?.w ?? e.w ?? '', r: '' }; }
   }));
