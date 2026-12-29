@@ -306,3 +306,17 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .repl { display: block; background: var(--soft); border-radius: 12px; padding: 12px; margin: 4px 0 12px; font-weight: 650; font-size: 15px; }
 .repl input { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; accent-color: var(--ink); }
 .repl small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; margin-top: 4px; }
+/* Reiter je Mahlzeit (Dez. 2026) */
+.slot-tabs { display: flex; gap: 2px; background: var(--card); border-radius: 16px; padding: 4px; margin: 0 0 12px; box-shadow: var(--shadow); position: sticky; top: calc(env(safe-area-inset-top) + 6px); z-index: 5; }
+.slot-tabs button { flex: 1; min-width: 0; border-radius: 12px; padding: 8px 0 7px; font-weight: 700; font-size: 12.5px; line-height: 1.25; color: var(--muted); }
+.slot-tabs button small { display: block; font-size: 11px; font-weight: 600; opacity: .85; }
+.slot-tabs button.on { background: var(--ink); color: var(--bg); }
+.selbar.top { margin: 8px 0 4px; }
+.slot-card .slot-macros { margin-top: 8px; }
+.lim-line { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px; text-align: left; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 650; color: var(--muted); line-height: 1.5; }
+.lim-line .ok { color: var(--muted); } .lim-line .bad { color: var(--red); }
+.lim-line i { font-style: normal; }
+.sum-more { display: block; margin: 8px 0 0 auto; font-size: 13px; font-weight: 650; color: var(--muted); }
+.water.slim { padding-top: 10px; padding-bottom: 10px; }
+.water.slim .t { font-size: 17px; font-weight: 750; }
+.water.slim .stepper button { padding: 9px 14px; }

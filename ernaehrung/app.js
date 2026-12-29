@@ -274,6 +274,17 @@ function entryFree(e) {
   return e.sugar_class === 'f' ? Number(e.sugar) || 0 : 0;
 }
 
+// Reiter je Mahlzeit: heute nach Uhrzeit, sonst erste Mahlzeit mit Einträgen (Frühstück, wenn leer)
+const SLOT_SHORT = { breakfast: 'Frühstück', snack1: 'Snack', lunch: 'Mittag', snack2: 'Snack', dinner: 'Abend' };
+function slotByTime() { const h = new Date().getHours(); return h < 10 ? 'breakfast' : h < 12 ? 'snack1' : h < 14 ? 'lunch' : h < 17 ? 'snack2' : 'dinner'; }
+function curSlot(day, list) {
+  if (S.slotSel && S.slotSel.day === day) return S.slotSel.slot;
+  if (day === dayKey(0)) return slotByTime();
+  return (SLOTS.find((s) => list.some((e) => e.slot === s.id)) || SLOTS[0]).id;
+}
+const SUM_KEY = 'et_sum_open';
+function getSumOpen() { try { return localStorage.getItem(SUM_KEY) === '1'; } catch (e) { return false; } }
+
 // zugeklappte Mahlzeiten: pro Gerät, nur für den jeweiligen Tag
 const COLLAPSE_KEY = 'et_collapsed';
 function getCollapsed(day) {
@@ -445,38 +456,38 @@ function trackerView() {
     </div>`;
   const ml = (Number(S.water[day]) || 0) + list.filter((e) => e.is_water).reduce((a, e) => a + (Number(e.grams) || 0), 0);
 
-  const closed = getCollapsed(day);
-  const slots = SLOTS.map((s) => {
+  const cur = curSlot(day, list);
+  const slotTabs = `<div class="slot-tabs">${SLOTS.map((s) => {
+    const kc = list.filter((e) => e.slot === s.id).reduce((a, e) => a + (Number(e.kcal) || 0), 0);
+    return `<button class="${s.id === cur ? 'on' : ''}" data-a="slot-tab" data-v="${s.id}">${SLOT_SHORT[s.id]}<small>${kc ? n0(kc) : '–'}</small></button>`; }).join('')}</div>`;
+  const slots = SLOTS.filter((s) => s.id === cur).map((s) => {
     const es = list.filter((e) => e.slot === s.id);
     const tot = (k) => es.reduce((a, e) => a + (Number(e[k]) || 0), 0);
-    const kc = tot('kcal');
-    const shut = es.length > 0 && closed.includes(s.id);
-    const head = es.length
-      ? `<div class="slot-head tap" data-a="slot-toggle" data-slot="${s.id}"><h2><i class="caret">${shut ? '▸' : '▾'}</i>${s.label}</h2><span>${n0(kc)} kcal</span></div>
-         ${shut ? `<div class="slot-macros">F ${n0(tot('fat'))} · K ${n0(tot('carbs'))} · E ${n0(tot('protein'))} g</div>` : ''}`
-      : `<div class="slot-head"><h2>${s.label}</h2></div>`;
-    if (shut) return `<div class="card slot-closed">${head}</div>`;
     const selMode = S.sel && S.sel.day === day && S.sel.slot === s.id;
     return `
-      <div class="card">
-        ${head}
+      <div class="card slot-card">
+        <div class="slot-head"><h2>${s.label}</h2><span>${es.length ? `${n0(tot('kcal'))} kcal` : ''}</span></div>
+        ${selMode ? `<div class="selbar top"><button class="add-btn" data-a="sel-cancel">Abbrechen</button>
+            <button class="add-btn primary" data-a="sel-recipe" ${S.sel.ids.length ? '' : 'disabled'}>Als Rezept speichern (${S.sel.ids.length})</button></div>`
+          : `<div class="selbar top"><button class="add-btn" data-a="add" data-slot="${s.id}">+ Hinzufügen</button>
+            ${es.length >= 2 ? `<button class="add-btn narrow" data-a="sel-start" data-slot="${s.id}">Auswählen</button>` : ''}</div>`}
         ${es.map((e) => {
-          const can = selMode; const on = can && S.sel.ids.includes(e.id);
+          const on = selMode && S.sel.ids.includes(e.id);
           return `
-          <div class="entry ${on ? 'picked' : ''}" data-a="${selMode ? (can ? 'entry-sel' : '') : 'entry-edit'}" data-id="${e.id}">
+          <div class="entry ${on ? 'picked' : ''}" data-a="${selMode ? 'entry-sel' : 'entry-edit'}" data-id="${e.id}">
             <div class="main">
               <div class="name">${esc(e.name)}</div>
               <div class="sub">${n0(e.grams)} ${e.is_water ? 'ml' : 'g'} ${sugarBadge(e.sugar_class, Number(e.sugar), entryFree(e))}</div>
             </div>
             <div class="kc">${n0(e.kcal)} kcal</div>
-            ${selMode ? `<span class="selbox ${on ? 'on' : ''}">${can ? '✓' : ''}</span>` : `<button class="del" data-a="entry-del" data-id="${e.id}" aria-label="Löschen">×</button>`}
+            ${selMode ? `<span class="selbox ${on ? 'on' : ''}">✓</span>` : `<button class="del" data-a="entry-del" data-id="${e.id}" aria-label="Löschen">×</button>`}
           </div>`; }).join('')}
-        ${selMode ? `<div class="selbar"><button class="add-btn" data-a="sel-cancel">Abbrechen</button>
-            <button class="add-btn primary" data-a="sel-recipe" ${S.sel.ids.length ? '' : 'disabled'}>Als Rezept speichern (${S.sel.ids.length})</button></div>`
-          : `<div class="selbar"><button class="add-btn" data-a="add" data-slot="${s.id}">+ Hinzufügen</button>
-            ${es.length >= 2 ? `<button class="add-btn narrow" data-a="sel-start" data-slot="${s.id}">Auswählen</button>` : ''}</div>`}
+        ${es.length ? `<div class="slot-macros">F ${n0(tot('fat'))} · K ${n0(tot('carbs'))} · E ${n0(tot('protein'))} g</div>` : '<div class="hint" style="padding:10px 0 2px">Noch nichts eingetragen.</div>'}
       </div>`;
   }).join('');
+  const sumOpen = getSumOpen();
+  const lims = [['Ges. Fett', sum.sat_fat, (goal * 0.1) / 9, false], ['Freie Zucker', freeSugar, (goal * 0.1) / 4, false], ['Ballaststoffe', sum.fiber, LIMITS.fiber, true], ['Salz', sum.salt, LIMITS.salt, false]];
+  const limShort = lims.map(([l, v, m, al]) => { const ok = al ? v >= m : v <= m; return `<span class="${ok ? 'ok' : 'bad'}">${l} ${ok ? '✓' : `${n0(v)}/${n0(m)}`}</span>`; }).join(' · ');
 
   return `
     ${dayTabs()}
@@ -489,20 +500,18 @@ function trackerView() {
         ${macro('carbs', 'Kohlenhydrate', 'var(--carbs)')}
         ${macro('protein', 'Eiweiß', 'var(--protein)')}
       </div>
-      <div class="limits">
-        ${limit('Ges. Fett', sum.sat_fat, (goal * 0.1) / 9, false)}
-        ${limit('Freie Zucker', freeSugar, (goal * 0.1) / 4, false)}
-        ${limit('Ballaststoffe', sum.fiber, LIMITS.fiber, true)}
-        ${limit('Salz', sum.salt, LIMITS.salt, false)}
-      </div>
+      ${sumOpen ? `<div class="limits tap" data-a="sum-toggle">${lims.map((x) => limit(...x)).join('')}</div>
+        <button class="sum-more" data-a="sum-toggle">weniger ▴</button>`
+        : `<button class="lim-line" data-a="sum-toggle"><span>${limShort}</span><i>▾</i></button>`}
     </div>
-    <div class="card water">
-      <div class="t">Wasser<span>${n1(ml / 1000)} l getrunken</span></div>
+    <div class="card water slim">
+      <div class="t">💧 ${n1(ml / 1000)} l</div>
       <div class="stepper">
-        <button data-a="water" data-v="${S.waterSizes.glass}">+ Glas<small>${n0(S.waterSizes.glass)} ml</small></button>
-        <button data-a="water" data-v="${S.waterSizes.bottle}">+ Flasche<small>${n0(S.waterSizes.bottle)} ml</small></button>
+        <button data-a="water" data-v="${S.waterSizes.glass}">+ Glas</button>
+        <button data-a="water" data-v="${S.waterSizes.bottle}">+ Flasche</button>
       </div>
     </div>
+    ${slotTabs}
     ${slots}`;
 }
 
@@ -1304,6 +1313,7 @@ async function amountOk(sh) {
   }));
   if (!entry) { if (btn) btn.disabled = false; return; }
   S.entries.push(entry);
+  S.slotSel = { day: parent.day, slot: parent.slot };
   if (it.recipeId) {
     const r = S.recipes.find((x) => x.id === it.recipeId);
     if (r) r.consumedG = (Number(r.consumedG) || 0) + r1(grams);
@@ -1644,6 +1654,8 @@ document.addEventListener('click', async (ev) => {
     case 'ee-del': if (await deleteEntry(sh.entry.id)) closeAllSheets(); break;
 
     case 'slot-toggle': toggleCollapsed(dayKey(S.dayOffset), el.dataset.slot); render(); break;
+    case 'slot-tab': S.slotSel = { day: dayKey(S.dayOffset), slot: el.dataset.v }; S.sel = null; render(); break;
+    case 'sum-toggle': try { localStorage.setItem(SUM_KEY, getSumOpen() ? '0' : '1'); } catch (e) { /* egal */ } render(); break;
     case 'add':
       openSheet({ type: 'pick', mode: 'entry', slot: el.dataset.slot, day: dayKey(S.dayOffset), q: '', local: [], off: [], offState: 'idle' });
       break;
