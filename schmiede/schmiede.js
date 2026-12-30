@@ -175,7 +175,7 @@ function render() {
       <div class="days7">${days.map((x) => `<div class="${x.p ? 'on' : ''} ${x.k === dayKey(0) ? 'today' : ''}">${x.wd}<b>${x.p ? esc(x.p) : '–'}</b></div>`).join('')}</div></div>
     ${nx ? `<div class="card sec"><h3>Letztes Mal ${esc(planTitle(nx))} <span>${last ? agoText(daysAgo(last.day)) : 'noch nie'}</span></h3>
       ${nx.ex.map((e) => { const ls = lastSets(nx.id, e.k); const w = ls.length ? Math.max(...ls.map((x) => Number(x.w) || 0)) : e.w; const reps = ls.filter((x) => !x.side || x.side === 'L').sort((a, b) => a.idx - b.idx).map((x) => x.r).join('/');
-        return `<div class="mini"><span>${esc(exName(e))}</span><span>${reps ? `${reps} × ` : `${e.sets}× ${e.hi} · `}${w != null ? `${kg(w)} kg` : 'Gewicht neu'}</span></div>`; }).join('')}</div>` : ''}
+        return `<div class="mini"><span>${esc(exName(e))}</span><span>${reps ? `${reps} × ` : `${e.sets}× ${e.hi} · `}${w != null ? `${kg(w)} kg${e.pair ? ' ×2' : ''}` : 'Gewicht neu'}</span></div>`; }).join('')}</div>` : ''}
   </div>`;
 }
 
@@ -192,7 +192,7 @@ function renderTraining() {
     const anyDone = work.some((r) => T.done[r.key]);
     return `<div class="ex ${done ? 'done' : ''}" data-k="${e.k}">
       <div class="ex-h">
-        <div class="nm" data-a="toggle" data-k="${e.k}">${esc(exName(e))}<small>Ziel ${e.lo}–${e.hi} Wdh.${e.side ? ' · je Seite' : ''}</small></div>
+        <div class="nm" data-a="toggle" data-k="${e.k}">${esc(exName(e))}<small>Ziel ${e.lo}–${e.hi} Wdh.${e.side ? ' · je Seite' : ''}${e.pair ? ' · Gewicht je Hantel' : ''}</small></div>
         ${!done ? '<button class="later" data-a="later">später</button>' : ''}
         <span class="drag" aria-label="verschieben">⠿</span>
       </div>
@@ -202,7 +202,7 @@ function renderTraining() {
       ${rows.map((r) => { const v = T.vals[r.key] || {}; const l = r.warm ? null : lastRow(plan.id, r);
         return `<div class="set ${r.warm ? 'warm' : ''}">
           <span class="n">${r.label}</span>
-          <span class="unit"><input inputmode="decimal" data-key="${r.key}" data-f="w" value="${esc(kg(v.w))}"></span>
+          <span class="unit${e.pair ? ' pair' : ''}"><input inputmode="decimal" data-key="${r.key}" data-f="w" value="${esc(kg(v.w))}"></span>
           <span class="x">×</span>
           <input inputmode="numeric" pattern="[0-9]*" data-key="${r.key}" data-f="r" value="${esc(v.r ?? '')}" placeholder="${l?.r ?? e.hi}">
           <button class="chk ${T.done[r.key] ? 'on' : ''}" data-a="check" data-key="${r.key}">✓</button>

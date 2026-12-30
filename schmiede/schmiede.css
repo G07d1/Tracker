@@ -49,6 +49,7 @@
 .set.warm .n { font-weight: 500; }
 .unit { position: relative; }
 .unit::after { content: "kg"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--muted); pointer-events: none; }
+.unit.pair::after { content: "kg ×2"; }
 .chk { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 15px; justify-self: end; color: transparent; }
 .chk.on { background: var(--ember); border-color: var(--ember); color: #fff; }
 .last { font-size: 11px; color: var(--muted); grid-column: 2 / 5; margin-top: -2px; }
