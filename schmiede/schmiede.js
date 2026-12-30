@@ -165,7 +165,7 @@ function render() {
     ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
     <div class="sync" id="sync">${syncText()}</div>
     ${nx ? `<div class="forge">
-      <small>${S.plan ? 'Ausgewählt' : 'Heute dran'}</small><b>${esc(nx.name)}</b>
+      <small>${S.plan ? 'Ausgewählt' : 'Als Nächstes'}</small><b>${esc(nx.name)}</b>
       <span class="chip">${BLOCK[nx.block]}</span><span class="chip">${nx.ex.length} Übungen</span><span class="chip">Pause ${Math.floor(nx.rest / 60)}:${String(nx.rest % 60).padStart(2, '0')}</span>
       <button class="go" data-a="start">Training starten</button>
       <button class="other" data-a="pick">${S.pick ? 'Auswahl schließen' : 'Anderes Training wählen'}</button>
