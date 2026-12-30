@@ -2,108 +2,155 @@
 #define color blue
 #define glyph heart
 #include 'actions/web'
-#include 'actions/calendar'
 #include 'actions/text'
+#include 'actions/shortcuts'
 
-// Level: Schlaf, HRV, Ruhepuls, aktive Energie und Herzfrequenz (niedrige Einzelmessungen für den Nacht-Ruhepuls) aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
-// Nach dem Import bei den fünf Aktionen „Health-Messwerte suchen“ den Typ wählen, siehe kurzbefehl.md.
+// Level: Schlaf, HRV, Ruhepuls, aktive Energie und Herzfrequenz aus Apple Health an Level schicken.
+// Ohne Schleifen: Zeiten und Werte gehen als getrennte Listen an den Server, der setzt sie Zeile für Zeile zusammen.
+// Nach dem Import: PIN eintragen und bei den fünf Suchen kurz prüfen, ob Typ und Zeitraum stimmen (siehe kurzbefehl.md).
 @pin = "DEINE_PIN"
 @key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
 
 action 'properties.health.quantity' lvDetail(variable sample: 'WFInput', text detail: 'WFContentItemPropertyName')
 
-// 1) Schlaf: nach dem Import nur Typ „Schlafanalyse“ wählen (neueste 700 Einträge ≈ 2 Wochen)
+// 1) Schlaf: Schlafanalyse, letzte 3 Tage
 const schlafProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemFilter": {
+        "Value": {
+            "WFActionParameterFilterPrefix": 1,
+            "WFContentPredicateBoundedDate": false,
+            "WFActionParameterFilterTemplates": [
+                {"Property": "Type", "Operator": 4, "Removable": false, "Values": {"Enumeration": "Sleep Analysis"}},
+                {"Property": "Start Date", "Operator": 1001, "Removable": true, "Values": {"Number": 3, "Unit": 16}}
+            ]
+        },
+        "WFSerializationType": "WFContentPredicateTableTemplate"
+    },
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
-    "WFContentItemLimitEnabled": true,
-    "WFContentItemLimitNumber": 700
+    "WFContentItemLimitEnabled": false
 })
-@schlafListe = []
-for probe in schlafProben {
-    const s1 = lvDetail(RepeatItem, "Start Date")
-    const s2 = lvDetail(RepeatItem, "End Date")
-    const s3 = lvDetail(RepeatItem, "Value")
-    const s1t = formatDate(s1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    const s2t = formatDate(s2, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    @schlafListe += "{s1t}|{s2t}|{s3}"
-}
-@schlaf = joinText(@schlafListe, "\n")
+const d1 = lvDetail(schlafProben, "Start Date")
+@schlafS = joinText(d1, "\n")
+const d2 = lvDetail(schlafProben, "End Date")
+@schlafE = joinText(d2, "\n")
+const d3 = lvDetail(schlafProben, "Value")
+@schlafV = joinText(d3, "\n")
 
-// 2) HRV: nach dem Import nur Typ „Herzfrequenzvariabilität“ wählen
+// 2) HRV: Herzfrequenzvariabilität, letzte 3 Tage
 const hrvProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemFilter": {
+        "Value": {
+            "WFActionParameterFilterPrefix": 1,
+            "WFContentPredicateBoundedDate": false,
+            "WFActionParameterFilterTemplates": [
+                {"Property": "Type", "Operator": 4, "Removable": false, "Values": {"Enumeration": "Heart Rate Variability"}},
+                {"Property": "Start Date", "Operator": 1001, "Removable": true, "Values": {"Number": 3, "Unit": 16}}
+            ]
+        },
+        "WFSerializationType": "WFContentPredicateTableTemplate"
+    },
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
-    "WFContentItemLimitEnabled": true,
-    "WFContentItemLimitNumber": 1000
+    "WFContentItemLimitEnabled": false
 })
-@hrvListe = []
-for probe2 in hrvProben {
-    const h1 = lvDetail(RepeatItem, "Start Date")
-    const h2 = lvDetail(RepeatItem, "Value")
-    const h1t = formatDate(h1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    @hrvListe += "{h1t}|{h2}"
-}
-@hrv = joinText(@hrvListe, "\n")
+const d4 = lvDetail(hrvProben, "Start Date")
+@hrvT = joinText(d4, "\n")
+const d5 = lvDetail(hrvProben, "Value")
+@hrvV = joinText(d5, "\n")
 
-// 3) Ruhepuls: nach dem Import nur Typ „Ruheherzfrequenz“ wählen
+// 3) Ruhepuls: Ruheherzfrequenz, letzte 3 Tage
 const rhrProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemFilter": {
+        "Value": {
+            "WFActionParameterFilterPrefix": 1,
+            "WFContentPredicateBoundedDate": false,
+            "WFActionParameterFilterTemplates": [
+                {"Property": "Type", "Operator": 4, "Removable": false, "Values": {"Enumeration": "Resting Heart Rate"}},
+                {"Property": "Start Date", "Operator": 1001, "Removable": true, "Values": {"Number": 3, "Unit": 16}}
+            ]
+        },
+        "WFSerializationType": "WFContentPredicateTableTemplate"
+    },
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
-    "WFContentItemLimitEnabled": true,
-    "WFContentItemLimitNumber": 70
+    "WFContentItemLimitEnabled": false
 })
-@rhrListe = []
-for probe3 in rhrProben {
-    const r1 = lvDetail(RepeatItem, "Start Date")
-    const r2 = lvDetail(RepeatItem, "Value")
-    const r1t = formatDate(r1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    @rhrListe += "{r1t}|{r2}"
-}
-@rhr = joinText(@rhrListe, "\n")
+const d6 = lvDetail(rhrProben, "Start Date")
+@rhrT = joinText(d6, "\n")
+const d7 = lvDetail(rhrProben, "Value")
+@rhrV = joinText(d7, "\n")
 
-// 4) Aktive Energie: nach dem Import Typ „Aktive Energie“, Gruppieren nach „Tag“, Einheit „kcal“, Startdatum letzte 14 Tage, Beschränken AUS
+// 4) Aktive Energie: letzte 14 Tage, gruppiert nach Tag, Einheit kcal
 const aktivProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemFilter": {
+        "Value": {
+            "WFActionParameterFilterPrefix": 1,
+            "WFContentPredicateBoundedDate": false,
+            "WFActionParameterFilterTemplates": [
+                {"Property": "Type", "Operator": 4, "Removable": false, "Values": {"Enumeration": "Active Energy"}},
+                {"Property": "Start Date", "Operator": 1001, "Removable": true, "Values": {"Number": 14, "Unit": 16}}
+            ]
+        },
+        "WFSerializationType": "WFContentPredicateTableTemplate"
+    },
+    "WFHKSampleFilteringGroupBy": "Day",
+    "WFHKSampleFilteringUnit": "kcal",
+    "WFHKSampleFilteringFillMissing": false,
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
     "WFContentItemLimitEnabled": false
 })
-@aktivListe = []
-for probe4 in aktivProben {
-    const a1 = lvDetail(RepeatItem, "Start Date")
-    const a2 = lvDetail(RepeatItem, "Value")
-    const a1t = formatDate(a1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    @aktivListe += "{a1t}|{a2}"
-}
-@aktiv = joinText(@aktivListe, "\n")
+const d8 = lvDetail(aktivProben, "Start Date")
+@aktivT = joinText(d8, "\n")
+const d9 = lvDetail(aktivProben, "Value")
+@aktivV = joinText(d9, "\n")
 
-// 5) Herzfrequenz (für den Nacht-Ruhepuls): Typ „Herzfrequenz“, NICHT gruppieren, kein Wert-Filter (findet sonst nichts), Startdatum letzte 1 Tag, Beschränken AUS
-const ruheProben = rawAction("is.workflow.actions.filter.health.quantity", {
+// 5) Herzfrequenz (für den Nacht-Ruhepuls): Einzelmessungen, letzte 2 Tage
+const hfProben = rawAction("is.workflow.actions.filter.health.quantity", {
+    "WFContentItemFilter": {
+        "Value": {
+            "WFActionParameterFilterPrefix": 1,
+            "WFContentPredicateBoundedDate": false,
+            "WFActionParameterFilterTemplates": [
+                {"Property": "Type", "Operator": 4, "Removable": false, "Values": {"Enumeration": "Heart Rate"}},
+                {"Property": "Start Date", "Operator": 1001, "Removable": true, "Values": {"Number": 2, "Unit": 16}}
+            ]
+        },
+        "WFSerializationType": "WFContentPredicateTableTemplate"
+    },
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
     "WFContentItemLimitEnabled": false
 })
-// ohne Schleife (schnell): Zeiten und Werte als zwei Listen, der Server setzt sie Zeile für Zeile zusammen
-const hfZeiten = lvDetail(ruheProben, "Start Date")
-@hfZeit = joinText(hfZeiten, "\n")
-const hfWerte = lvDetail(ruheProben, "Value")
-@hfWert = joinText(hfWerte, "\n")
+const d10 = lvDetail(hfProben, "Start Date")
+@hfT = joinText(d10, "\n")
+const d11 = lvDetail(hfProben, "Value")
+@hfV = joinText(d11, "\n")
 
 // 6) an Level schicken
 @res = jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
     "p_name": "Markus",
-    "p_pin": "{@pin}",
+    "p_pin": "{pin}",
     "p_action": "health_raw",
     "p_data": {
-        "sleep": "{@schlaf}",
-        "hrv": "{@hrv}",
-        "rhr": "{@rhr}",
-        "active": "{@aktiv}",
-        "hr_t": "{@hfZeit}",
-        "hr_v": "{@hfWert}",
+        "sleep_s": "{schlafS}",
+        "sleep_e": "{schlafE}",
+        "sleep_v": "{schlafV}",
+        "hrv_t": "{hrvT}",
+        "hrv_v": "{hrvV}",
+        "rhr_t": "{rhrT}",
+        "rhr_v": "{rhrV}",
+        "active_t": "{aktivT}",
+        "active_v": "{aktivV}",
+        "hr_t": "{hfT}",
+        "hr_v": "{hfV}",
         "tage": "14"
     }
 }, {
-    "apikey": "{@key}",
-    "Authorization": "Bearer {@key}"
+    "apikey": "{key}",
+    "Authorization": "Bearer {key}"
 })
+
+// 7) Gewicht und Bauchumfang
+run("Körper Level", nil)

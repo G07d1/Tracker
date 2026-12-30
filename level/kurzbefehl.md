@@ -5,6 +5,10 @@ Die Auswertung (Tage, Überschneidungen, Schnitt) macht der Server, der Kurzbefe
 
 ---
 
+> **Stand Dez. 2026:** `health-level.cherri` arbeitet ohne Schleifen. Typ und Zeitraum der fünf Suchen sind schon in der Datei hinterlegt
+> (Schlaf/HRV/Ruhepuls 3 Tage, aktive Energie 14 Tage nach Tag gruppiert in kcal, Herzfrequenz 2 Tage). Nach dem Import nur PIN eintragen und kurz prüfen.
+> Felder an den Server: sleep_s/sleep_e/sleep_v, hrv_t/hrv_v, rhr_t/rhr_v, active_t/active_v, hr_t/hr_v (je eine Zeile pro Messung).
+
 ## Teil 1: Kurzbefehl aus Cherri
 
 Quelle: `health-level.cherri` (liegt hier im Ordner `level/`).
