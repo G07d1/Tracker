@@ -1,6 +1,6 @@
 'use strict';
 // Level: Berechnung von Erholung und Schlaf aus den Health-Messwerten (wird von Cockpit und Level genutzt).
-// Schlüssel: sleep_min, sleep_deep_min, sleep_rem_min, sleep_core_min, sleep_awake_min, hrv_ms, rhr_bpm
+// Schlüssel: sleep_min, sleep_deep_min, sleep_rem_min, sleep_core_min, sleep_awake_min, hrv_ms, rhr_bpm, rhr_night_bpm (Nacht-Ruhepuls; wird bevorzugt, sobald die Basis steht)
 // Tag = der Tag, an dem du aufgewacht bist.
 const LV = (() => {
   const NEED_KEY = 'lv_sleep_need';
@@ -31,15 +31,19 @@ const LV = (() => {
     const t = m[day] || {};
     const sleepMin = t.sleep_min > 0 ? t.sleep_min : null;
     const sleep = sleepMin != null ? clamp((sleepMin / need) * 100) : null;
-    const hb = baseline(m, day, 'hrv_ms'); const rb = baseline(m, day, 'rhr_bpm');
+    const hb = baseline(m, day, 'hrv_ms');
+    // Ruhepuls: Nacht-Wert, wenn heute und für die Basis vorhanden; sonst Tageswert aus Health
+    const nb = baseline(m, day, 'rhr_night_bpm');
+    const rk = t.rhr_night_bpm > 0 && nb.avg ? 'rhr_night_bpm' : 'rhr_bpm';
+    const rb = rk === 'rhr_night_bpm' ? nb : baseline(m, day, 'rhr_bpm');
     let recovery = null; let hrvS = null; let rhrS = null;
     // flache Skala (logarithmisch): −20 % → 40, −30 % → 28, +20 % → 76, +40 % → 90
     if (t.hrv_ms > 0 && hb.avg) hrvS = clamp(60 + 90 * Math.log(t.hrv_ms / hb.avg));
-    if (t.rhr_bpm > 0 && rb.avg) rhrS = clamp(60 + (rb.avg - t.rhr_bpm) * 5); // 8 Schläge tiefer → 100
+    if (t[rk] > 0 && rb.avg) rhrS = clamp(60 + (rb.avg - t[rk]) * 5); // 8 Schläge tiefer → 100
     if (hrvS != null && rhrS != null) recovery = 0.5 * hrvS + 0.3 * rhrS + 0.2 * (sleep ?? 60);
     else if (hrvS != null) recovery = 0.75 * hrvS + 0.25 * (sleep ?? 60);
     const baseDays = Math.min(hb.n, rb.n || hb.n);
-    return { day, recovery, sleep, sleepMin, need, hrv: t.hrv_ms ?? null, rhr: t.rhr_bpm ?? null, hrvAvg: hb.avg, rhrAvg: rb.avg, baseDays,
+    return { day, recovery, sleep, sleepMin, need, hrv: t.hrv_ms ?? null, rhr: t[rk] ?? null, rhrNight: rk === 'rhr_night_bpm', hrvAvg: hb.avg, rhrAvg: rb.avg, baseDays,
       deep: t.sleep_deep_min ?? null, rem: t.sleep_rem_min ?? null, core: t.sleep_core_min ?? null, awake: t.sleep_awake_min ?? null, has: Object.keys(t).length > 0 };
   }
   function text(l) {

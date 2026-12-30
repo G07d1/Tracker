@@ -5,7 +5,7 @@
 #include 'actions/calendar'
 #include 'actions/text'
 
-// Level: Schlaf, HRV, Ruhepuls und Energie (aktiv + Ruhe) aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
+// Level: Schlaf, HRV, Ruhepuls, aktive Energie und Herzfrequenz (Stundenschnitte für den Nacht-Ruhepuls) aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
 // Nach dem Import bei den fünf Aktionen „Health-Messwerte suchen“ den Typ wählen, siehe kurzbefehl.md.
 @pin = "DEINE_PIN"
 @key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
@@ -77,20 +77,20 @@ for probe4 in aktivProben {
 }
 @aktiv = joinText(@aktivListe, "\n")
 
-// 5) Ruheenergie: nach dem Import Typ „Ruheenergie“, Gruppieren nach „Tag“, Einheit „kcal“, Startdatum letzte 14 Tage, Beschränken AUS
+// 5) Herzfrequenz: nach dem Import Typ „Herzfrequenz“, Gruppieren nach „Stunde“, Einheit „count/min“, Startdatum letzte 60 Tage, Beschränken AUS
 const ruheProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
     "WFContentItemLimitEnabled": false
 })
-@ruheListe = []
+@hfListe = []
 for probe5 in ruheProben {
     const e1 = lvDetail(RepeatItem, "Start Date")
     const e2 = lvDetail(RepeatItem, "Value")
     const e1t = formatDate(e1, "Custom", "yyyy-MM-dd'T'HH:mm:ssXXX")
-    @ruheListe += "{e1t}|{e2}"
+    @hfListe += "{e1t}|{e2}"
 }
-@ruhe = joinText(@ruheListe, "\n")
+@hf = joinText(@hfListe, "\n")
 
 // 6) an Level schicken
 @res = jsonRequest("https://reithvwizkydktydpwni.supabase.co/rest/v1/rpc/et_api", "POST", {
@@ -102,7 +102,7 @@ for probe5 in ruheProben {
         "hrv": "{@hrv}",
         "rhr": "{@rhr}",
         "active": "{@aktiv}",
-        "rest": "{@ruhe}",
+        "hr": "{@hf}",
         "tage": "14"
     }
 }, {
