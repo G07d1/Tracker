@@ -9,7 +9,6 @@ const LV = (() => {
   }
   function setSleepNeed(min) { try { localStorage.setItem(NEED_KEY, String(min)); } catch (e) { /* egal */ } }
   const clamp = (v) => Math.max(0, Math.min(100, v));
-  const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
   // rows: [{day, key, value}] → { 'YYYY-MM-DD': { key: value } }
   function byDay(rows) {
@@ -21,11 +20,12 @@ const LV = (() => {
     const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  // Schnitt der 30 Tage vor `day` (nur Tage mit Wert); mindestens 4 Werte, sonst null
+  const median = (a) => { const s = [...a].sort((x, y) => x - y); const h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+  // Vergleichswert: Median der 30 Tage vor `day` (Ausreißer zählen kaum); mindestens 4 Werte, sonst null
   function baseline(m, day, key) {
     const vals = [];
     for (let i = 1; i <= 30; i++) { const v = m[addDays(day, -i)]?.[key]; if (v > 0) vals.push(v); }
-    return vals.length >= 4 ? { avg: mean(vals), n: vals.length } : { avg: null, n: vals.length };
+    return vals.length >= 4 ? { avg: median(vals), n: vals.length } : { avg: null, n: vals.length };
   }
   function compute(m, day, need = sleepNeed()) {
     const t = m[day] || {};
@@ -33,7 +33,8 @@ const LV = (() => {
     const sleep = sleepMin != null ? clamp((sleepMin / need) * 100) : null;
     const hb = baseline(m, day, 'hrv_ms'); const rb = baseline(m, day, 'rhr_bpm');
     let recovery = null; let hrvS = null; let rhrS = null;
-    if (t.hrv_ms > 0 && hb.avg) hrvS = clamp(60 + (t.hrv_ms / hb.avg - 1) * 200); // +20 % → 100, −30 % → 0
+    // flache Skala (logarithmisch): −20 % → 40, −30 % → 28, +20 % → 76, +40 % → 90
+    if (t.hrv_ms > 0 && hb.avg) hrvS = clamp(60 + 90 * Math.log(t.hrv_ms / hb.avg));
     if (t.rhr_bpm > 0 && rb.avg) rhrS = clamp(60 + (rb.avg - t.rhr_bpm) * 5); // 8 Schläge tiefer → 100
     if (hrvS != null && rhrS != null) recovery = 0.5 * hrvS + 0.3 * rhrS + 0.2 * (sleep ?? 60);
     else if (hrvS != null) recovery = 0.75 * hrvS + 0.25 * (sleep ?? 60);

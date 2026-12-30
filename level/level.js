@@ -162,8 +162,8 @@ function tabHeute(today, day, l) {
       ${reminders(today)}
     </div>
     ${l ? `<div class="kts">
-      ${tile('HRV', trend(l.hrv, l.hrvAvg, true), l.hrv != null ? Math.round(l.hrv) : '–', 'ms', l.hrvAvg ? `Ø ${Math.round(l.hrvAvg)}` : 'Ø kommt noch')}
-      ${tile('Ruhepuls', trend(l.rhr, l.rhrAvg, false), l.rhr != null ? Math.round(l.rhr) : '–', 'bpm', l.rhrAvg ? `Ø ${Math.round(l.rhrAvg)}` : 'Ø kommt noch')}
+      ${tile('HRV', trend(l.hrv, l.hrvAvg, true), l.hrv != null ? Math.round(l.hrv) : '–', 'ms', l.hrvAvg ? `üblich ${Math.round(l.hrvAvg)}` : 'Basis kommt noch')}
+      ${tile('Ruhepuls', trend(l.rhr, l.rhrAvg, false), l.rhr != null ? Math.round(l.rhr) : '–', 'bpm', l.rhrAvg ? `üblich ${Math.round(l.rhrAvg)}` : 'Basis kommt noch')}
       ${tile('Schlaf', trend(l.sleepMin, need, true), l.sleepMin ? LV.hm(l.sleepMin).replace(' h', '') : '–', 'h', `Bedarf ${LV.hm(need).replace(' h', '')}`)}
       ${tile('Bilanz Ø 7 Tage', '', b7 == null ? '–' : `<span class="${balCls(b7)}">${sgn(b7)}</span>`, 'kcal', y ? `gestern ${sgn(y.bal)}` : 'gestern –', 'data-tab="verlauf" role="button"')}
     </div>` : ''}
@@ -182,7 +182,7 @@ const infoText = (id, text) => (S.info === id ? `<div class="note infot">${text}
 function tabVerlauf(today) {
   const ra = avgOf('recovery', today); const sa = avgOf('sleepMin', today);
   return `<div class="card"><div class="chead"><div class="sec">Erholung ${info('rec')}</div><span class="note">${ra != null ? `Ø ${Math.round(ra)} %` : ''}</span></div>
-      ${infoText('rec', 'Aus HRV (50 %), Ruhepuls (30 %) und Schlaf (20 %), jeweils verglichen mit deinem Schnitt der 30 Tage davor.')}${hist('recovery', 'var(--rec)', today)}</div>
+      ${infoText('rec', 'Aus HRV (50 %), Ruhepuls (30 %) und Schlaf (20 %), jeweils verglichen mit deinem üblichen Wert der 30 Tage davor (Median – einzelne Ausreißer zählen kaum).')}${hist('recovery', 'var(--rec)', today)}</div>
     <div class="card"><div class="chead"><div class="sec">Schlaf</div><span class="note">${sa != null ? `Ø ${LV.hm(sa)}` : ''}</span></div>${hist('sleep', 'var(--sleep)', today)}</div>
     ${energyCard(today)}`;
 }

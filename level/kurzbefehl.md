@@ -21,8 +21,8 @@ Bei jeder: auf **„Typ ist Steps“** tippen und den Typ auswählen. Den Rest (
 | Aktion (von oben) | Typ | zusätzlich |
 |---|---|---|
 | 1. *schlafProben* | **Schlaf** | – |
-| 2. *hrvProben* | **Herzfrequenzvariabilität** | – |
-| 3. *rhrProben* | **Ruheherzfrequenz** | – |
+| 2. *hrvProben* | **Herzfrequenzvariabilität** | Beschränken **1000** (ca. 2 Monate) |
+| 3. *rhrProben* | **Ruheherzfrequenz** | Beschränken **70** (ca. 2 Monate) |
 | 4. *aktivProben* | **Aktive Energie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“, **Beschränken aus** |
 | 5. *ruheProben* | **Ruheenergie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“, **Beschränken aus** |
 

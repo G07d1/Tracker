@@ -35,7 +35,7 @@ const hrvProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
     "WFContentItemLimitEnabled": true,
-    "WFContentItemLimitNumber": 250
+    "WFContentItemLimitNumber": 1000
 })
 @hrvListe = []
 for probe2 in hrvProben {
@@ -51,7 +51,7 @@ const rhrProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
     "WFContentItemLimitEnabled": true,
-    "WFContentItemLimitNumber": 20
+    "WFContentItemLimitNumber": 70
 })
 @rhrListe = []
 for probe3 in rhrProben {
