@@ -171,7 +171,7 @@ function render() {
       <button class="other" data-a="pick">${S.pick ? 'Auswahl schließen' : 'Anderes Training wählen'}</button>
     </div>` : '<div class="card sec">Noch keine Pläne angelegt.</div>'}
     ${S.pick ? `<div class="card sec"><h3>Training wählen</h3><div class="pick">${plans().map((p) => `<button data-a="choose" data-id="${p.id}" class="${nx && p.id === nx.id ? 'cur' : ''}">${esc(planTitle(p))}</button>`).join('')}</div></div>` : ''}
-    <div class="card sec"><h3>Letzte 7 Tage <span>3 an · 2 aus</span></h3>
+    <div class="card sec"><h3>Letzte 7 Tage <span>${(() => { const n = days.filter((x) => x.p).length; return `${n} von 4 Krafttrainings${n >= 4 ? ' ✓' : ''}`; })()}</span></h3>
       <div class="days7">${days.map((x) => `<div class="${x.p ? 'on' : ''} ${x.k === dayKey(0) ? 'today' : ''}">${x.wd}<b>${x.p ? esc(x.p) : '–'}</b></div>`).join('')}</div></div>
     ${nx ? `<div class="card sec"><h3>Letztes Mal ${esc(planTitle(nx))} <span>${last ? agoText(daysAgo(last.day)) : 'noch nie'}</span></h3>
       ${nx.ex.map((e) => { const ls = lastSets(nx.id, e.k); const w = ls.length ? Math.max(...ls.map((x) => Number(x.w) || 0)) : e.w; const reps = ls.filter((x) => !x.side || x.side === 'L').sort((a, b) => a.idx - b.idx).map((x) => x.r).join('/');
