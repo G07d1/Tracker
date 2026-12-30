@@ -5,7 +5,7 @@
 #include 'actions/calendar'
 #include 'actions/text'
 
-// Level: Schlaf, HRV, Ruhepuls, aktive Energie und Herzfrequenz (Stundenschnitte für den Nacht-Ruhepuls) aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
+// Level: Schlaf, HRV, Ruhepuls, aktive Energie und Herzfrequenz (niedrige Einzelmessungen für den Nacht-Ruhepuls) aus Apple Health an Level schicken (Rohdaten, Auswertung macht der Server).
 // Nach dem Import bei den fünf Aktionen „Health-Messwerte suchen“ den Typ wählen, siehe kurzbefehl.md.
 @pin = "DEINE_PIN"
 @key = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJlaXRodndpemt5ZGt0eWRwd25pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0MjgyNTQsImV4cCI6MjExMDAwNDI1NH0.qZb4pyBQHPK488Y7YwlhrGdfEDGOIHH_IjQKeF12T0w"
@@ -77,7 +77,7 @@ for probe4 in aktivProben {
 }
 @aktiv = joinText(@aktivListe, "\n")
 
-// 5) Herzfrequenz: nach dem Import Typ „Herzfrequenz“, Gruppieren nach „Stunde“, Einheit „count/min“, Startdatum letzte 60 Tage, Beschränken AUS
+// 5) Herzfrequenz (für den Nacht-Ruhepuls): Typ „Herzfrequenz“, NICHT gruppieren, Filter „Wert ist kleiner als 70“, Startdatum letzte 2 Tage, Beschränken AUS
 const ruheProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",
