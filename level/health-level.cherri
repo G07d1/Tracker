@@ -77,7 +77,7 @@ for probe4 in aktivProben {
 }
 @aktiv = joinText(@aktivListe, "\n")
 
-// 5) Herzfrequenz (für den Nacht-Ruhepuls): Typ „Herzfrequenz“, NICHT gruppieren, Filter „Wert ist kleiner als 70“, Startdatum letzte 2 Tage, Beschränken AUS
+// 5) Herzfrequenz (für den Nacht-Ruhepuls): Typ „Herzfrequenz“, NICHT gruppieren, kein Wert-Filter (findet sonst nichts), Startdatum letzte 1 Tag, Beschränken AUS
 const ruheProben = rawAction("is.workflow.actions.filter.health.quantity", {
     "WFContentItemSortProperty": "Start Date",
     "WFContentItemSortOrder": "Latest First",

@@ -24,7 +24,7 @@ Bei jeder: auf **„Typ ist Steps“** tippen und den Typ auswählen. Den Rest (
 | 2. *hrvProben* | **Herzfrequenzvariabilität** | Startdatum letzte **60 Tage**, Beschränken **aus** |
 | 3. *rhrProben* | **Ruheherzfrequenz** | Startdatum letzte **60 Tage**, Beschränken **aus** |
 | 4. *aktivProben* | **Aktive Energie** | Gruppieren nach **Tag**, Einheit **kcal**, Startdatum „letzten **14** Tage“, **Beschränken aus** |
-| 5. *ruheProben* | **Herzfrequenz** | Gruppieren **ohne**, Filter **Wert kleiner als 70**, Startdatum „letzten **2** Tage“, **Beschränken aus**. Im Wörterbuch am Ende heißt der Schlüssel **hr** (für den Nacht-Ruhepuls) |
+| 5. *ruheProben* | **Herzfrequenz** | Gruppieren **ohne**, **kein** Wert-Filter (sonst kommt nichts), Startdatum „letzten **1** Tag“ (= heute + gestern), **Beschränken aus**. Im Wörterbuch am Ende heißt der Schlüssel **hr** (für den Nacht-Ruhepuls) |
 
 Kein Datumsfilter nötig: Der Kurzbefehl nimmt automatisch die neuesten Einträge (ca. 2 Wochen), der Server wertet aus.
 Die Aktionen „Variable probe auf Objekt wiederholen festlegen“ sind von Cherri und dürfen bleiben.
