@@ -713,7 +713,10 @@ function fitSheet() {
   const el = document.querySelector('#sheet-root .sheet');
   const vv = window.visualViewport;
   if (!el || !vv) return;
-  const kb = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+  const a = document.activeElement;
+  const typing = a && a.matches && a.matches('input, textarea, select') && el.contains(a);
+  // ohne aktives Eingabefeld ist keine Tastatur offen – auch wenn iOS noch einen alten Wert meldet
+  const kb = typing ? Math.max(0, window.innerHeight - (vv.offsetTop + vv.height)) : 0;
   el.style.bottom = kb > 1 ? `${kb}px` : '';
   el.style.maxHeight = kb > 1 ? `${Math.round(vv.height - 8)}px` : '';
   // Suchfenster mit fester Höhe: bei offener Tastatur genau der Platz darüber
@@ -733,6 +736,8 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', onVV);
 }
 document.addEventListener('focusin', () => setTimeout(() => { fitSheet(); revealFocused(); }, 350));
+// Tastatur zu: iOS meldet das Ende der Animation nicht immer – mehrmals nachprüfen
+document.addEventListener('focusout', () => [60, 300, 700].forEach((ms) => setTimeout(fitSheet, ms)));
 
 const SHEETS = {};
 
@@ -1297,6 +1302,7 @@ async function amountOk(sh) {
     // zurück zum Rezept-Editor
     while (sheets.length && topSheet() !== parent.recipeSheet) sheets.pop();
     renderSheet();
+    toast(`${food.name} hinzugefügt`);
     return;
   }
 
@@ -1500,6 +1506,7 @@ SHEETS.recipe = (sh) => {
         ${REC_CATS.map((c) => !c[2].length ? `<option value="${c[0]}" ${d.category === c[0] ? 'selected' : ''}>${c[1]}</option>` : c[2].map((x) => `<option value="${c[0]}-${x[0]}" ${d.category === `${c[0]}-${x[0]}` ? 'selected' : ''}>${c[1]} · ${x[1]}</option>`).join('')).join('')}
       </select></div>
       <div class="sec">Zutaten (roh)</div>
+      <button class="add-btn" data-a="ing-add" style="margin:0 0 8px">+ Zutat hinzufügen</button>
       ${d.ingredients.length ? `<div class="list">${d.ingredients.map((i, idx) => `
         <div class="ing">
           <div class="main"><div class="name">${esc(i.name)}</div><div class="sub" style="font-size:13px;color:var(--muted)">${n0(i.kcal)} kcal / 100 g</div>
@@ -1511,7 +1518,6 @@ SHEETS.recipe = (sh) => {
           <input class="g" inputmode="decimal" data-ig="${idx}" value="${esc(i.grams)}"><span style="color:var(--muted);font-weight:600">g</span>
           <button class="del" data-a="ing-del" data-i="${idx}" aria-label="Entfernen">×</button>
         </div>`).join('')}</div>` : '<div class="hint" style="padding-top:0">Noch keine Zutaten.</div>'}
-      <button class="add-btn" data-a="ing-add">+ Zutat hinzufügen</button>
       <div class="field" style="margin-top:16px"><label>Gewicht fertig (g) – optional</label>
         <input class="input" id="cw" inputmode="decimal" value="${esc(d.cookedWeight)}" placeholder="leer = Summe der Zutaten"></div>
       <div class="hint" style="padding-top:0">Nach dem Kochen oder Backen wiegen. Bei Shake oder Salat einfach leer lassen.</div>
