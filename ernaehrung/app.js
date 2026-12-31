@@ -724,12 +724,21 @@ function fitSheet() {
   if (!el || !vv) return;
   const a = document.activeElement;
   const typing = a && a.matches && a.matches('input, textarea, select') && el.contains(a);
-  // ohne aktives Eingabefeld ist keine Tastatur offen – auch wenn iOS noch einen alten Wert meldet
-  const kb = typing ? Math.max(0, window.innerHeight - (vv.offsetTop + vv.height)) : 0;
-  el.style.bottom = kb > 1 ? `${kb}px` : '';
-  el.style.maxHeight = kb > 1 ? `${Math.round(vv.height - 8)}px` : '';
-  // Suchfenster mit fester Höhe: bei offener Tastatur genau der Platz darüber
-  if (el.classList.contains('sheet-pick')) el.style.height = kb > 1 ? `${Math.round(vv.height - 8)}px` : '';
+  // Tastatur offen = sichtbarer Bereich deutlich kleiner als das Fenster; nur dann anpassen
+  const kb = typing ? Math.max(0, window.innerHeight - vv.height) : 0;
+  if (kb < 80) { el.style.top = ''; el.style.bottom = ''; el.style.maxHeight = ''; if (el.classList.contains('sheet-pick')) el.style.height = ''; return; }
+  // Unterkante des Fensters = Unterkante des sichtbaren Bereichs (von oben gerechnet, unabhängig davon, ob iOS das Layout verkleinert)
+  const h = Math.round(vv.height - 8);
+  el.style.maxHeight = `${h}px`;
+  if (el.classList.contains('sheet-pick')) el.style.height = `${h}px`;
+  el.style.bottom = 'auto';
+  el.style.top = `${Math.round(vv.offsetTop + vv.height - el.offsetHeight)}px`;
+}
+// nach dem Fokus ändert iOS den sichtbaren Bereich noch eine Weile (Tastatur, Vorschlagsleiste): kurz mitlaufen
+function followViewport(ms = 900) {
+  const end = performance.now() + ms;
+  const step = () => { fitSheet(); if (performance.now() < end) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 function revealFocused() {
   const a = document.activeElement;
@@ -744,9 +753,9 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', onVV);
   window.visualViewport.addEventListener('scroll', onVV);
 }
-document.addEventListener('focusin', () => setTimeout(() => { fitSheet(); revealFocused(); }, 350));
+document.addEventListener('focusin', () => { followViewport(); setTimeout(revealFocused, 350); });
 // Tastatur zu: iOS meldet das Ende der Animation nicht immer – mehrmals nachprüfen
-document.addEventListener('focusout', () => [60, 300, 700].forEach((ms) => setTimeout(fitSheet, ms)));
+document.addEventListener('focusout', () => followViewport());
 
 const SHEETS = {};
 
@@ -1379,8 +1388,8 @@ SHEETS.manual = (sh) => {
     title: editing ? 'Werte bearbeiten' : 'Manuell eintragen',
     html: `
       ${sh.note ? `<div class="warn">${esc(sh.note)}</div>` : ''}
-      <div class="field"><label>Name</label><input class="input" data-mf="name" value="${esc(f.name)}" autocapitalize="sentences"></div>
-      <div class="field"><label>Marke (optional)</label><input class="input" data-mf="brand" value="${esc(f.brand)}"></div>
+      <div class="field"><label>Name</label><input class="input" data-mf="name" value="${esc(f.name)}" autocapitalize="sentences" autocomplete="off" autocorrect="off" name="produkt-bezeichnung"></div>
+      <div class="field"><label>Marke (optional)</label><input class="input" data-mf="brand" value="${esc(f.brand)}" autocomplete="off" name="produkt-marke"></div>
       ${sh.base.barcode ? `<div class="hint" style="padding-top:0">Barcode ${esc(sh.base.barcode)}</div>` : ''}
       <label class="hint" style="display:flex;gap:8px;align-items:center;padding-bottom:4px"><input type="checkbox" id="prep" ${f.prep ? 'checked' : ''} style="width:20px;height:20px"> Werte auf der Packung gelten zubereitet (z. B. Brühe)</label>
       ${f.prep ? `<div class="prep">
@@ -1509,7 +1518,7 @@ SHEETS.recipe = (sh) => {
   return {
     title: d.id ? 'Rezept' : 'Neues Rezept',
     html: `
-      <div class="field"><label>Name</label><input class="input" id="rname" value="${esc(d.name)}" placeholder="z. B. Chili con Carne" autocapitalize="sentences"></div>
+      <div class="field"><label>Name</label><input class="input" id="rname" value="${esc(d.name)}" placeholder="z. B. Chili con Carne" autocapitalize="sentences" autocomplete="off" name="rezept-bezeichnung"></div>
       <div class="field"><label>Kategorie</label><select class="input" id="rcat">
         <option value="">ohne Kategorie</option>
         ${REC_CATS.map((c) => !c[2].length ? `<option value="${c[0]}" ${d.category === c[0] ? 'selected' : ''}>${c[1]}</option>` : c[2].map((x) => `<option value="${c[0]}-${x[0]}" ${d.category === `${c[0]}-${x[0]}` ? 'selected' : ''}>${c[1]} · ${x[1]}</option>`).join('')).join('')}
