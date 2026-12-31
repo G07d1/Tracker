@@ -676,8 +676,17 @@ function closeAllSheets() {
 }
 function topSheet() { return sheets[sheets.length - 1]; }
 
+// Bildschirm anlassen (beim Kochen nach Rezept): Wake Lock, solange das Rezeptfenster offen ist
+const WL = { on: false, lock: null };
+async function wakeOn() {
+  try { WL.lock = await navigator.wakeLock.request('screen'); WL.on = true; } catch (e) { WL.on = false; toast('Bildschirm anlassen geht hier leider nicht'); }
+}
+function wakeOff() { WL.on = false; if (WL.lock) WL.lock.release().catch(() => {}); WL.lock = null; }
+document.addEventListener('visibilitychange', () => { if (WL.on && document.visibilityState === 'visible' && (!WL.lock || WL.lock.released)) wakeOn(); });
+
 let lastSheet = null;
 function renderSheet() {
+  if (WL.on && !sheets.some((x) => x.type === 'recipe')) wakeOff();
   const root = $('#sheet-root');
   const sh = topSheet();
   if (!sh) { root.innerHTML = ''; document.body.style.overflow = ''; return; }
@@ -1505,6 +1514,7 @@ SHEETS.recipe = (sh) => {
         <option value="">ohne Kategorie</option>
         ${REC_CATS.map((c) => !c[2].length ? `<option value="${c[0]}" ${d.category === c[0] ? 'selected' : ''}>${c[1]}</option>` : c[2].map((x) => `<option value="${c[0]}-${x[0]}" ${d.category === `${c[0]}-${x[0]}` ? 'selected' : ''}>${c[1]} · ${x[1]}</option>`).join('')).join('')}
       </select></div>
+      ${'wakeLock' in navigator ? `<button class="add-btn wake ${WL.on ? 'on' : ''}" data-a="wake">${WL.on ? '☀️ Bildschirm bleibt an' : '🌙 Bildschirm anlassen'}</button>` : ''}
       <div class="sec">Zutaten (roh)</div>
       <button class="add-btn" data-a="ing-add" style="margin:0 0 8px">+ Zutat hinzufügen</button>
       ${d.ingredients.length ? `<div class="list">${d.ingredients.map((i, idx) => `
@@ -1790,6 +1800,10 @@ document.addEventListener('click', async (ev) => {
     case 'rec-main': setRecFilter({ main: el.dataset.v, sub: '' }); render(); break;
     case 'rec-sub': setRecFilter({ ...getRecFilter(), sub: el.dataset.v }); render(); break;
     case 'recipe-open': openRecipe(S.recipes.find((r) => r.id === el.dataset.id)); break;
+    case 'wake':
+      if (WL.on) wakeOff(); else await wakeOn();
+      renderSheet();
+      break;
     case 'ing-add':
       openSheet({ type: 'pick', mode: 'ingredient', recipeSheet: sh, q: '', local: [], off: [], offState: 'idle' });
       break;

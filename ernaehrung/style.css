@@ -328,3 +328,6 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .slot-tabs button.on small { color: var(--bg); opacity: .75; }
 .slot-tabs { gap: 5px; }
 .slot-tabs button { font-size: 12px; letter-spacing: -.2px; padding-left: 2px; padding-right: 2px; }
+
+.add-btn.wake { margin: 0 0 4px; color: var(--muted); }
+.add-btn.wake.on { background: var(--ink); color: var(--bg); }
