@@ -557,10 +557,18 @@ function normSearch(t) {
     .replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/[^a-z0-9]/g, '');
 }
 
+// „zuletzt gekocht“: Rezepte nach Kochdatum (neueste oben)
+function cookedAgo(r) {
+  if (!r.cookedAt) return 'noch nie';
+  const n = Math.round((new Date(`${dayKey(0)}T12:00`) - new Date(`${r.cookedAt}T12:00`)) / 864e5);
+  return n <= 0 ? 'heute' : n === 1 ? 'gestern' : `vor ${n} Tagen`;
+}
+const byCooked = (list) => [...list].sort((a, b) => String(b.cookedAt || '').localeCompare(String(a.cookedAt || '')));
+
 function recipeList() {
   const f = getRecFilter();
   const q = (S.recQ || '').trim().toLowerCase();
-  const list = S.recipes.filter((r) => {
+  const list = byCooked(S.recipes).filter((r) => {
     const [m, u] = String(r.category || '').split('-');
     if (f.main && m !== f.main) return false;
     if (f.main && f.sub && u !== f.sub) return false;
@@ -569,15 +577,12 @@ function recipeList() {
   if (!list.length) return '<div class="hint" style="text-align:center;padding:24px 0">Keine Rezepte gefunden.</div>';
   return list.map((r) => {
     const { per100 } = recipeTotals(r);
-    const cw = Number(r.cookedWeight) || 0;
-    const rest = Math.max(0, cw - (Number(r.consumedG) || 0));
     const cat = catLabel(r.category);
     return `
       <button class="card recipe" data-a="recipe-open" data-id="${r.id}">
         <div class="rn">${esc(r.name)}</div>
         <div class="rk">${cat ? `${cat} · ` : ''}${n0(per100.kcal)} kcal · ${n1(per100.protein)} g Eiweiß pro 100 g</div>
-        <div class="rest"><span>Rest</span><span>${n0(rest)} g von ${n0(cw)} g</span></div>
-        <div class="rbar"><i style="width:${cw > 0 ? (rest / cw) * 100 : 0}%"></i></div>
+        <div class="rest"><span>zuletzt gekocht</span><span>${cookedAgo(r)}</span></div>
       </button>`;
   }).join('');
 }
@@ -873,8 +878,7 @@ function foodRow(item, idx, src) {
 
 function recipeRow(r, i) {
   const { per100 } = recipeTotals(r);
-  const rest = recipeRest(r);
-  const sub = rest > 0.5 ? `${n0(per100.kcal)} kcal / 100 g · noch ${n0(rest)} g` : 'leer – antippen = neu zubereitet';
+  const sub = `${n0(per100.kcal)} kcal / 100 g · gekocht ${cookedAgo(r)}`;
   return `<button class="item" data-a="pick-item" data-src="recipe" data-i="${i}">
     <div class="main"><div class="name">${esc(r.name)}</div><div class="sub">${sub}</div></div>
   </button>`;
@@ -926,10 +930,10 @@ function updatePickResults(sh) {
   if (el) el.innerHTML = pickResults(sh);
 }
 
-// Rezepte zur Auswahl: erst die mit Rest, dann die leeren (antippen = neu zubereitet)
+// Rezepte zur Auswahl: zuletzt gekochte zuerst
 function recipeRest(r) { return Math.max(0, (Number(r.cookedWeight) || 0) - (Number(r.consumedG) || 0)); }
 function openRecipes() {
-  return [...S.recipes.filter((r) => recipeRest(r) > 0.5), ...S.recipes.filter((r) => recipeRest(r) <= 0.5)];
+  return byCooked(S.recipes);
 }
 
 let searchTimer;
@@ -1241,13 +1245,11 @@ SHEETS.amount = (sh) => {
       <div class="picked">
         <div class="name">${esc(it.name)}</div>
         ${src ? `<div class="sub">${esc(src)}</div>` : ''}
-        ${isRecipe ? `<div class="sub">Noch ${n0(rest)} g übrig</div>` : ''}
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
       <div class="field"><label>Menge${sh.fromLast ? ` <span style="font-weight:500">· ${sh.parent.replaceIdx != null ? 'wie bisher' : 'wie beim letzten Mal'}</span>` : ''}</label>
         <div class="gram-row"><input class="input" id="grams" inputmode="decimal" value="${esc(sh.grams)}"><span>${it.isWater ? 'ml' : 'g'}</span></div>
       </div>
-      ${isRecipe && rest > 0 ? `<button class="btn light" data-a="amount-all" style="margin:-4px 0 12px">Alles (${n0(rest)} g)</button>` : ''}
       <div class="preview" id="preview">${amountPreview(sh)}</div>
       <div id="sugar-line" style="margin:-4px 0 14px">${amountSugar(sh)}</div>
       <button class="btn" id="amount-ok" data-a="amount-ok" ${numOr0(sh.grams) > 0 ? '' : 'disabled'}>${sh.parent.mode === 'entry' ? 'Hinzufügen' : sh.parent.replaceIdx != null ? 'Zutat tauschen' : 'Zur Zutatenliste'}</button>
@@ -1496,7 +1498,7 @@ function newRecipeCategory() {
 
 function openRecipe(r) {
   const draft = r ? {
-    id: r.id, name: r.name, category: r.category || '', consumedG: Number(r.consumedG) || 0, reset: false,
+    id: r.id, name: r.name, category: r.category || '', consumedG: Number(r.consumedG) || 0, reset: false, cookedAt: r.cookedAt || null,
     cookedWeight: strNum(r.cookedWeight),
     ingredients: (r.ingredients || []).map((i) => ({ ...i, grams: strNum(i.grams) })),
   } : { id: null, name: '', category: newRecipeCategory(), consumedG: 0, reset: false, cookedWeight: '', ingredients: [] };
@@ -1514,7 +1516,6 @@ function draftWeight(d) {
 
 SHEETS.recipe = (sh) => {
   const d = sh.draft;
-  const rest = Math.max(0, draftWeight(d) - (d.reset ? 0 : d.consumedG));
   return {
     title: d.id ? 'Rezept' : 'Neues Rezept',
     html: `
@@ -1542,9 +1543,9 @@ SHEETS.recipe = (sh) => {
       <div class="hint" style="padding-top:0">Nach dem Kochen oder Backen wiegen. Bei Shake oder Salat einfach leer lassen.</div>
       <div class="sumline" id="rsum">${recipeSummary(d)}</div>
       ${d.fromDay ? `<label class="repl"><input type="checkbox" id="rrepl" ${d.replace ? 'checked' : ''}> Heute durch das Rezept ersetzen<small>Die ${d.fromDay.ids.length} Einträge werden zu einem Eintrag – Nährwerte bleiben gleich.</small></label>` : ''}
-      ${d.id ? `<div class="hint" style="padding-top:0" id="rrest">${d.reset ? 'Wird als <b>neu zubereitet</b> gespeichert: wieder voll.' : `Rest: ${n0(rest)} g`}</div>` : ''}
+      ${d.id ? `<div class="hint" style="padding-top:0" id="rrest">${d.reset ? 'Wird als <b>heute gekocht</b> gespeichert.' : `Zuletzt gekocht: ${cookedAgo(d)}`}</div>` : ''}
       <button class="btn" data-a="recipe-save">Speichern</button>
-      ${d.id ? `<button class="btn light" data-a="recipe-reset">Neu zubereitet (wieder voll)</button>
+      ${d.id ? `<button class="btn light" data-a="recipe-reset">Heute gekocht</button>
       <button class="btn light" data-a="recipe-dup">Duplizieren</button>
       <button class="btn danger" data-a="recipe-del">Rezept löschen</button>` : ''}`,
     after: () => {
@@ -1765,16 +1766,7 @@ document.addEventListener('click', async (ev) => {
       const i = Number(el.dataset.i);
       let item;
       if (el.dataset.src === 'recipe') {
-        let r = openRecipes()[i];
-        if (recipeRest(r) <= 0.5) {
-          // leer -> neu zubereitet (wieder voll), dann gleich "Alles" vorschlagen
-          const saved = await guarded(() => api('recipe_save', { id: r.id, name: r.name, category: r.category || '', ingredients: r.ingredients, cookedWeight: Number(r.cookedWeight), reset: true }));
-          if (!saved) break;
-          const idx = S.recipes.findIndex((x) => x.id === saved.id);
-          if (idx >= 0) S.recipes[idx] = saved;
-          r = saved;
-          sh.fullRecipe = true;
-        }
+        const r = openRecipes()[i];
         const { per100, sugarClass } = recipeTotals(r);
         item = { recipeId: r.id, name: r.name, brand: '', ...per100, sugarClass, rest: recipeRest(r) };
       } else if (el.dataset.src === 'recent') {

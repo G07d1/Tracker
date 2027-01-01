@@ -20,6 +20,7 @@ alles muss am iPhone funktionieren; WHO-Zuckerklassifikation (freie Zucker / kei
   `vendor/barcode-detector.min.js` + `vendor/zxing_reader.wasm` (Barcode-Erkennung zxing-wasm, lokal, MIT; eigene Scan-Schleife in `app.js`), `health/` (Cherri-Kurzbefehl für Apple Health)
 - Supabase: gemeinsames Projekt, Tabellen mit Prefix `et_`; Zugriff nur über die Funktion `et_api(name, pin, action, data)`
 - Lebensmittel und Rezepte sind gemeinsam (Markus + Kerstin), Tagebuch/Wasser/Ziele pro Person
+- Rezepte: kein Rest mehr in der Anzeige, stattdessen „zuletzt gekocht“ (`et_recipes.cooked_at`, Liste danach sortiert); „Heute gekocht“ im Rezept = `recipe_save` mit reset (setzt cooked_at auf heute, consumed_g auf 0). consumed_g wird intern weiter mitgezählt, aber nicht angezeigt
 - BLS 4.0 (Max Rubner-Institut, CC BY 4.0, Quellenangabe in den Einstellungen): 7.140 lose Lebensmittel in `et_foods` (source `bls`, `bls_code`); Grundlebensmittel mit BLS-Gegenstück sind `hidden`
 - Open Food Facts: Barcode über `world.openfoodfacts.org/api/v2/product/…`, Suche über `search.openfoodfacts.org`
 - Nach Änderungen an `app.js`/`style.css` die `?v=` Nummer in `index.html` erhöhen (Cache am iPhone)
