@@ -82,3 +82,4 @@
 .card .step button { width: 32px; height: 32px; font-size: 18px; }
 .card .step b { min-width: 0; font-size: 15px; }
 .note + .note, .card + .note { margin-top: 12px; }
+.fetch { display: block; text-align: center; background: var(--ink, #111); color: var(--bg, #fff); border-radius: 14px; padding: 13px; font-weight: 700; text-decoration: none; }

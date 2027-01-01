@@ -77,7 +77,9 @@ function render() {
   const sums = todaySums();
   const ws = S.data?.waterSizes || { glass: 250, bottle: 500 };
   // Level: neuester Tag mit Health-Werten
-  const lday = S.level ? LV.latestDay(S.level, dayKey(0)) : null;
+  // Kurzbefehl heute noch nicht gelaufen: keine alten Werte, Antippen startet „Health Level“
+  const stale = S.lvLast !== undefined && !ranToday(S.lvLast);
+  const lday = S.level && !stale ? LV.latestDay(S.level, dayKey(0)) : null;
   const level = lday ? LV.compute(S.level, lday) : null;
   app.innerHTML = `
     <div class="wrap">
@@ -85,9 +87,9 @@ function render() {
       <div class="date">${esc(dateLine())}</div>
       <h1>${greeting()}, ${esc(S.login.name)}</h1>
 
-      <a class="hero" href="level/" style="display:block">
-        <div class="row"><div class="t">Dein Level ${!lday || lday === dayKey(0) ? 'heute' : `(Stand ${lday.slice(8, 10)}.${lday.slice(5, 7)}.)`}</div><div class="chev">›</div></div>
-        <div class="s">${esc(LV.text(level))}</div>
+      <a class="hero" href="${stale ? `shortcuts://run-shortcut?name=${encodeURIComponent('Health Level')}` : 'level/'}" style="display:block">
+        <div class="row"><div class="t">Dein Level ${!lday || lday === dayKey(0) ? 'heute' : `(Stand ${lday.slice(8, 10)}.${lday.slice(5, 7)}.)`}</div><div class="chev">${stale ? '↻' : '›'}</div></div>
+        <div class="s">${stale ? 'Heute noch nicht geholt – antippen, danach zurück wischen' : esc(LV.text(level))}</div>
         <div class="ringrow">
           ${ring(level?.recovery ?? null, 'var(--rec)', 'Erholung')}
           ${ring(level?.sleep ?? null, 'var(--sleep)', 'Schlaf')}
@@ -142,17 +144,26 @@ function renderLogin() {
   });
 }
 
+// lief der Kurzbefehl „Health Level“ heute (lokales Datum)?
+function ranToday(at) {
+  if (!at) return false;
+  const d = new Date(at);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === dayKey(0);
+}
+
 async function load() {
   S.loading = true; render();
   try {
-    const [data, lv, sm] = await Promise.all([
+    const [data, lv, sm, ll] = await Promise.all([
       api('load', { from: dayKey(0), to: dayKey(0) }),
       api('level_load', { from: dayKey(-31), to: dayKey(0) }).catch(() => []),
       api('sm_load').catch(() => null),
+      api('level_last').catch(() => null),
     ]);
     S.sm = sm;
     S.data = data;
     S.level = LV.byDay(lv);
+    S.lvLast = ll ? ll.at : undefined; // undefined = unbekannt (Fehler) → Werte wie bisher zeigen
     S.error = '';
   } catch (e) {
     if (/PIN falsch/.test(e.message)) { try { localStorage.removeItem(LS_KEY); } catch (x) { /* egal */ } S.login = null; }

@@ -150,7 +150,19 @@ function last7bal(today) {
   const b = days.map(bal).filter(Boolean); if (!b.length) return null;
   return b.reduce((a, x) => a + x.bal, 0) / b.length;
 }
+// lief der Kurzbefehl „Health Level“ heute (lokales Datum)?
+function ranToday(at) {
+  if (!at) return false;
+  const d = new Date(at);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === dayKey(0);
+}
+
 function tabHeute(today, day, l) {
+  if (S.last !== undefined && !ranToday(S.last)) {
+    return `<div class="hero"><div class="t">Heute</div>
+      <div class="note" style="margin:8px 0 14px">Heute noch keine Health-Daten geholt. Antippen startet den Kurzbefehl „Health Level“ – danach zurück in die App wischen, die Werte laden dann von selbst.</div>
+      <a class="fetch" href="shortcuts://run-shortcut?name=${encodeURIComponent('Health Level')}">↻ Daten holen</a></div>`;
+  }
   const need = LV.sleepNeed();
   const st = l && l.sleepMin ? [['Tief', l.deep, '#4338ca'], ['REM', l.rem, '#818cf8'], ['Kern', l.core, '#a5b4fc'], ['Wach', l.awake, '#f59e0b']].filter((x) => x[1] > 0) : [];
   const stTot = st.reduce((a, x) => a + x[1], 0);
@@ -207,7 +219,8 @@ function render() {
 function setTab(t) { S.tab = t; render(); }
 async function load() {
   try {
-    const [m, st] = await Promise.all([api('level_load', { from: dayKey(-120), to: dayKey(0) }), api('stats', { from: dayKey(-15), to: dayKey(0) }).catch(() => [])]);
+    const [m, st, ll] = await Promise.all([api('level_load', { from: dayKey(-120), to: dayKey(0) }), api('stats', { from: dayKey(-15), to: dayKey(0) }).catch(() => []), api('level_last').catch(() => null)]);
+    S.last = ll ? ll.at : undefined;
     S.m = LV.byDay(m); S.eat = {}; (st || []).forEach((r) => { S.eat[r.day] = Number(r.kcal) || 0; }); S.error = '';
   }
   catch (e) { S.error = e.message; S.m = S.m || {}; }
