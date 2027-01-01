@@ -24,6 +24,9 @@
 .days7 div b { display: block; font-size: 13px; color: var(--ink); margin-top: 2px; }
 .days7 div.on { background: var(--ember-soft); }
 .days7 div.on b { color: var(--ember-tx); }
+.days7 div.cardio { background: rgba(10,132,255,.14); }
+.days7 div.cardio b { color: #0a84ff; }
+.days7 div i { display: block; font-style: normal; font-size: 10px; color: #0a84ff; margin-top: 1px; }
 .days7 div.today { outline: 2px solid var(--ember); outline-offset: -2px; }
 .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pick button { background: var(--soft); border-radius: 12px; padding: 12px 8px; font-weight: 700; font-size: 14px; }

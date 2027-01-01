@@ -63,7 +63,7 @@ function smTile() {
   if (!d || !(d.plans || []).length) return `<div class="big" style="font-size:16px;color:var(--muted)">${S.loading ? 'Lade …' : 'Öffnen'}</div>`;
   const pl = d.plans; const name = (p) => `${p.name} · ${p.block === 's' ? 'schwer' : 'moderat'}`;
   if (d.open) { const p = pl.find((x) => x.id === d.open.plan); return `<div class="big" style="font-size:18px">${esc(p ? p.name : 'Training')}</div><div class="s">läuft gerade</div>`; }
-  const last = (d.sessions || [])[0];
+  const last = (d.sessions || []).filter((x) => x.plan !== 'cardio')[0]; // Cardio-Einträge zählen nicht für die Reihenfolge
   const i = last ? pl.findIndex((x) => x.id === last.plan) : -1;
   const nx = pl[(i + 1) % pl.length];
   const ago = last ? Math.round((new Date(`${dayKey(0)}T12:00`) - new Date(`${last.day}T12:00`)) / 864e5) : null;

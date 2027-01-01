@@ -62,7 +62,7 @@ const plans = () => S.data?.plans || [];
 const planById = (id) => plans().find((p) => p.id === id);
 function nextPlan() {
   const list = plans(); if (!list.length) return null;
-  const last = (S.data.sessions || [])[0];
+  const last = (S.data.sessions || []).filter((x) => x.plan !== 'cardio')[0]; // Cardio zählt nicht für die Reihenfolge
   if (!last) return list[0];
   const i = list.findIndex((p) => p.id === last.plan);
   return list[(i + 1) % list.length];
@@ -156,8 +156,9 @@ function render() {
   if (!d) { app.innerHTML = `<div class="wrap"><a class="back" href="../">‹ Cockpit</a><h1>Schmiede <span class="ember">⚒</span></h1>${S.error ? `<div class="err">${esc(S.error)}</div>` : '<div class="s">Lade …</div>'}</div>`; return; }
   const nx = S.plan ? planById(S.plan) : nextPlan();
   const sess = d.sessions || [];
-  const byDay = {}; sess.forEach((s) => { if (!byDay[s.day]) byDay[s.day] = planById(s.plan)?.name || '✓'; });
-  const days = []; for (let o = -6; o <= 0; o += 1) { const k = dayKey(o); days.push({ k, wd: WD[new Date(`${k}T12:00`).getDay()], p: byDay[k] }); }
+  // pro Tag: Krafttraining (Planname) und/oder Cardio (nur Anzeige, plan_id 'cardio')
+  const byDay = {}; const cardio = {}; sess.forEach((s) => { if (s.plan === 'cardio') cardio[s.day] = true; else if (!byDay[s.day]) byDay[s.day] = planById(s.plan)?.name || '✓'; });
+  const days = []; for (let o = -6; o <= 0; o += 1) { const k = dayKey(o); days.push({ k, wd: WD[new Date(`${k}T12:00`).getDay()], p: byDay[k], c: cardio[k] }); }
   const last = nx ? d.last?.[nx.id] : null;
   app.innerHTML = `<div class="wrap">
     <a class="back" href="../">‹ Cockpit</a>
@@ -171,8 +172,8 @@ function render() {
       <button class="other" data-a="pick">${S.pick ? 'Auswahl schließen' : 'Anderes Training wählen'}</button>
     </div>` : '<div class="card sec">Noch keine Pläne angelegt.</div>'}
     ${S.pick ? `<div class="card sec"><h3>Training wählen</h3><div class="pick">${plans().map((p) => `<button data-a="choose" data-id="${p.id}" class="${nx && p.id === nx.id ? 'cur' : ''}">${esc(planTitle(p))}</button>`).join('')}</div></div>` : ''}
-    <div class="card sec"><h3>Letzte 7 Tage <span>${(() => { const n = days.filter((x) => x.p).length; return `${n} von 4 Krafttrainings${n >= 4 ? ' ✓' : ''}`; })()}</span></h3>
-      <div class="days7">${days.map((x) => `<div class="${x.p ? 'on' : ''} ${x.k === dayKey(0) ? 'today' : ''}">${x.wd}<b>${x.p ? esc(x.p) : '–'}</b></div>`).join('')}</div></div>
+    <div class="card sec"><h3>Letzte 7 Tage <span>${(() => { const n = days.filter((x) => x.p).length; const c = days.filter((x) => x.c).length; return `${n} von 4 Krafttrainings${n >= 4 ? ' ✓' : ''}${c ? ` · ${c}× Cardio` : ''}`; })()}</span></h3>
+      <div class="days7">${days.map((x) => `<div class="${x.p ? 'on' : x.c ? 'cardio' : ''} ${x.k === dayKey(0) ? 'today' : ''}">${x.wd}<b>${x.p ? esc(x.p) : x.c ? 'Cardio' : '–'}</b>${x.p && x.c ? '<i>+ Cardio</i>' : ''}</div>`).join('')}</div></div>
     ${nx ? `<div class="card sec"><h3>Letztes Mal ${esc(planTitle(nx))} <span>${last ? agoText(daysAgo(last.day)) : 'noch nie'}</span></h3>
       ${nx.ex.map((e) => { const ls = lastSets(nx.id, e.k); const w = ls.length ? Math.max(...ls.map((x) => Number(x.w) || 0)) : e.w; const reps = ls.filter((x) => !x.side || x.side === 'L').sort((a, b) => a.idx - b.idx).map((x) => x.r).join('/');
         return `<div class="mini"><span>${esc(exName(e))}</span><span>${reps ? `${reps} × ` : `${e.sets}× ${e.hi} · `}${w != null ? `${kg(w)} kg${e.pair ? ' ×2' : ''}` : 'Gewicht neu'}</span></div>`; }).join('')}</div>` : ''}
