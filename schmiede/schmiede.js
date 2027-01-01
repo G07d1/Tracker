@@ -173,11 +173,21 @@ function render() {
     </div>` : '<div class="card sec">Noch keine Pläne angelegt.</div>'}
     ${S.pick ? `<div class="card sec"><h3>Training wählen</h3><div class="pick">${plans().map((p) => `<button data-a="choose" data-id="${p.id}" class="${nx && p.id === nx.id ? 'cur' : ''}">${esc(planTitle(p))}</button>`).join('')}</div></div>` : ''}
     <div class="card sec"><h3>Letzte 7 Tage <span>${(() => { const n = days.filter((x) => x.p).length; const c = days.filter((x) => x.c).length; return `${n} von 4 Krafttrainings${n >= 4 ? ' ✓' : ''}${c ? ` · ${c}× Cardio` : ''}`; })()}</span></h3>
-      <div class="days7">${days.map((x) => `<div class="${x.p ? 'on' : x.c ? 'cardio' : ''} ${x.k === dayKey(0) ? 'today' : ''}">${x.wd}<b>${x.p ? esc(x.p) : x.c ? 'Cardio' : '–'}</b>${x.p && x.c ? '<i>+ Cardio</i>' : ''}</div>`).join('')}</div></div>
+      <div class="days7 tap">${days.map((x) => `<div data-a="day" data-k="${x.k}" class="${x.p ? 'on' : x.c ? 'cardio' : ''} ${x.k === dayKey(0) ? 'today' : ''}">${x.wd}<b>${x.p ? esc(x.p) : x.c ? 'Cardio' : '–'}</b>${x.p && x.c ? '<i>+ Cardio</i>' : ''}</div>`).join('')}</div></div>
     ${nx ? `<div class="card sec"><h3>Letztes Mal ${esc(planTitle(nx))} <span>${last ? agoText(daysAgo(last.day)) : 'noch nie'}</span></h3>
       ${nx.ex.map((e) => { const ls = lastSets(nx.id, e.k); const w = ls.length ? Math.max(...ls.map((x) => Number(x.w) || 0)) : e.w; const reps = ls.filter((x) => !x.side || x.side === 'L').sort((a, b) => a.idx - b.idx).map((x) => x.r).join('/');
         return `<div class="mini"><span>${esc(exName(e))}</span><span>${reps ? `${reps} × ` : `${e.sets}× ${e.hi} · `}${w != null ? `${kg(w)} kg${e.pair ? ' ×2' : ''}` : 'Gewicht neu'}</span></div>`; }).join('')}</div>` : ''}
-  </div>`;
+  </div>${S.day ? dayHtml(S.day, byDay[S.day], cardio[S.day]) : ''}`;
+}
+// Tag in „Letzte 7 Tage“ angetippt: Cardio eintragen / entfernen
+function dayHtml(k, p, c) {
+  const dt = new Date(`${k}T12:00`);
+  const title = `${WD[dt.getDay()]}, ${dt.getDate()}.${dt.getMonth() + 1}.`;
+  return `<div class="modal-bg" data-a="day-close"><div class="modal">
+    <div class="mh"><b>${title}</b><button data-a="day-close">✕</button></div>
+    <div class="s" style="margin-bottom:12px">${p ? `Krafttraining: ${esc(p)}` : 'Kein Krafttraining'}${c ? ' · Cardio eingetragen' : ''}</div>
+    <button class="btn ${c ? 'light' : ''}" data-a="cardio" data-k="${k}" data-on="${c ? '' : '1'}">${c ? 'Cardio entfernen' : 'Cardio eintragen'}</button>
+  </div></div>`;
 }
 
 function renderTraining() {
@@ -293,6 +303,18 @@ function toast(msg) {
   clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 3000);
 }
 
+async function setCardio(day, on, btn) {
+  btn.disabled = true;
+  try {
+    await api('sm_cardio', { day, on });
+    const ss = S.data.sessions || (S.data.sessions = []);
+    S.data.sessions = ss.filter((x) => !(x.plan === 'cardio' && x.day === day));
+    if (on) S.data.sessions.push({ plan: 'cardio', day });
+    S.day = null; render();
+    toast(on ? 'Cardio eingetragen' : 'Cardio entfernt');
+  } catch (e) { btn.disabled = false; toast(e.message === NET_ERR ? 'Kein Netz – bitte später nochmal' : e.message); }
+}
+
 async function load() {
   if (!T) render();
   await flush();
@@ -353,6 +375,9 @@ document.addEventListener('click', (ev) => {
   const act = a.dataset.a;
   if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; } }
   else if (audio.state === 'suspended') audio.resume();
+  if (act === 'day') { S.day = a.dataset.k; render(); return; }
+  if (act === 'day-close') { if (ev.target.closest('.modal') && !ev.target.closest('button')) return; S.day = null; render(); return; }
+  if (act === 'cardio') { setCardio(a.dataset.k, !!a.dataset.on, a); return; }
   if (act === 'pick') { S.pick = !S.pick; render(); return; }
   if (act === 'choose') { S.plan = a.dataset.id === nextPlan()?.id ? null : a.dataset.id; S.pick = false; render(); return; }
   if (act === 'start') { const p = S.plan ? planById(S.plan) : nextPlan(); if (p) { S.plan = null; startTraining(p); } return; }

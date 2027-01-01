@@ -79,3 +79,6 @@
 .lmsearch { display: block; text-align: center; background: var(--ember-soft); color: var(--ember-tx); border-radius: 12px; padding: 11px; font-weight: 700; font-size: 14px; }
 .lmback { display: block; width: 100%; color: var(--muted); font-size: 14px; font-weight: 600; padding: 12px; }
 select.input { -webkit-appearance: none; appearance: none; }
+.days7.tap div { cursor: pointer; }
+.days7.tap div:active { transform: scale(.96); }
+.btn.light { background: var(--soft); color: var(--ink); }
