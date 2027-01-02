@@ -1840,7 +1840,8 @@ document.addEventListener('click', async (ev) => {
       break;
     }
     case 'recipe-reset': {
-      const v = prompt('Gewicht fertig (g) – leer = Summe der Zutaten:', sh.draft.cookedWeight);
+      // neu gekocht: altes Gewicht nicht vorbelegen (gehört zum letzten Kochen)
+      const v = prompt('Gewicht fertig (g) – leer = Summe der Zutaten:', '');
       if (v === null) break;
       if (v.trim() !== '' && !(parseNum(v) > 0)) { showError('Bitte ein Gewicht in Gramm eintragen – oder leer lassen.'); break; }
       sh.draft.cookedWeight = v.trim();
