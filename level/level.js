@@ -170,7 +170,7 @@ function tabHeute(today, day, l) {
   return `<div class="hero">
       <div class="t">${day === today ? 'Heute' : day ? `Stand ${fmt(day)}` : 'Heute'}</div>
       <div class="s">${esc(LV.text(l))}</div>
-      <div class="ringrow">${ring(l?.recovery ?? null, 'var(--rec)', 'Erholung')}${ring(l?.sleep ?? null, 'var(--sleep)', 'Schlaf')}</div>
+      <div class="ringrow">${ring(l?.recovery ?? null, 'var(--rec)', 'Erholung')}${ring(l?.sleepScore ?? null, 'var(--sleep)', 'Schlaf')}</div>
       ${reminders(today)}
     </div>
     ${l ? `<div class="kts">
@@ -178,6 +178,11 @@ function tabHeute(today, day, l) {
       ${tile(l.rhrNight ? 'Ruhepuls Nacht' : 'Ruhepuls', trend(l.rhr, l.rhrAvg, false), l.rhr != null ? Math.round(l.rhr) : '–', 'bpm', l.rhrAvg ? `üblich ${Math.round(l.rhrAvg)}` : 'Basis kommt noch')}
       ${tile('Schlaf', trend(l.sleepMin, need, true), l.sleepMin ? LV.hm(l.sleepMin).replace(' h', '') : '–', 'h', `Bedarf ${LV.hm(need).replace(' h', '')}`)}
       ${tile('Bilanz Ø 7 Tage', '', b7 == null ? '–' : `<span class="${balCls(b7)}">${sgn(b7)}</span>`, 'kcal', y ? `gestern ${sgn(y.bal)}` : 'gestern –', 'data-tab="verlauf" role="button"')}
+    </div>` : ''}
+    ${l && l.sleepParts && l.sleepParts.length ? `<div class="card"><div class="chead"><div class="sec">Schlafwert ${info('sscore')}</div><span class="note"><b>${Math.round(l.sleepScore)}</b> / 100</span></div>
+      ${infoText('sscore', 'Dauer (40) im Vergleich zu deinem Schlafbedarf, Struktur (25) = Anteil Tief + REM im Vergleich zu deinem üblichen Anteil, Durchgängigkeit (20) = Aufwachphasen, Effizienz (15) = Schlaf im Verhältnis zur Zeit im Bett. Die Einschlafzeit zählt nicht (Schichtarbeit). Fehlt ein Teil, werden die anderen hochgerechnet. Die Erholung nutzt nur die Dauer.')}
+      ${l.sleepParts.map((p) => `<div class="spart"><div class="sph"><span>${p.label}${p.pot ? ' <em>größtes Potenzial</em>' : ''}</span><b>${p.pts}<small>/${p.max}</small></b></div>
+        <div class="spbar"><i style="width:${(p.pts / p.max) * 100}%"></i></div><div class="note">${esc(p.info)}</div></div>`).join('')}
     </div>` : ''}
     ${stTot ? `<div class="card"><div class="sec">Schlafphasen · ${LV.hm(l.sleepMin)}</div>
       <div class="stages">${st.map((x) => `<i style="width:${(x[1] / stTot) * 100}%;background:${x[2]}"></i>`).join('')}</div>
@@ -195,7 +200,7 @@ function tabVerlauf(today) {
   const ra = avgOf('recovery', today); const sa = avgOf('sleepMin', today);
   return `<div class="card"><div class="chead"><div class="sec">Erholung ${info('rec')}</div><span class="note">${ra != null ? `Ø ${Math.round(ra)} %` : ''}</span></div>
       ${infoText('rec', 'Aus HRV (50 %), Ruhepuls in der Nacht (30 %) und Schlaf (20 %), jeweils verglichen mit deinem üblichen Wert der 30 Tage davor (Median – einzelne Ausreißer zählen kaum).')}${hist('recovery', 'var(--rec)', today)}</div>
-    <div class="card"><div class="chead"><div class="sec">Schlaf</div><span class="note">${sa != null ? `Ø ${LV.hm(sa)}` : ''}</span></div>${hist('sleep', 'var(--sleep)', today)}</div>
+    <div class="card"><div class="chead"><div class="sec">Schlafwert</div><span class="note">${(() => { const sc = avgOf('sleepScore', today); return [sc != null ? `Ø ${Math.round(sc)}` : '', sa != null ? `Ø ${LV.hm(sa)}` : ''].filter(Boolean).join(' · '); })()}</span></div>${hist('sleepScore', 'var(--sleep)', today)}</div>
     ${energyCard(today)}`;
 }
 

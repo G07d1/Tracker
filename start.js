@@ -92,7 +92,7 @@ function render() {
         <div class="s">${stale ? 'Heute noch nicht geholt – antippen, danach zurück wischen' : esc(LV.text(level))}</div>
         <div class="ringrow">
           ${ring(level?.recovery ?? null, 'var(--rec)', 'Erholung')}
-          ${ring(level?.sleep ?? null, 'var(--sleep)', 'Schlaf')}
+          ${ring(level?.sleepScore ?? null, 'var(--sleep)', 'Schlaf')}
         </div>
       </a>
 

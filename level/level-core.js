@@ -27,6 +27,34 @@ const LV = (() => {
     for (let i = 1; i <= 30; i++) { const v = m[addDays(day, -i)]?.[key]; if (v > 0) vals.push(v); }
     return vals.length >= 4 ? { avg: median(vals), n: vals.length } : { avg: null, n: vals.length };
   }
+  // Schlafwert aus 4 Teilen (ohne Zeitpunkt – Schichtarbeit): Dauer 40, Struktur 25, Durchgängigkeit 20, Effizienz 15.
+  // Fehlt ein Teil (z. B. ältere Tage ohne Aufwachphasen), zählen die übrigen hochgerechnet auf 100.
+  const share = (t) => (t.sleep_min > 0 && (t.sleep_deep_min > 0 || t.sleep_rem_min > 0) ? ((t.sleep_deep_min || 0) + (t.sleep_rem_min || 0)) / t.sleep_min : null);
+  function sleepScore(m, day, need) {
+    const t = m[day] || {};
+    if (!(t.sleep_min > 0)) return { score: null, parts: [] };
+    const lim = (v, max) => Math.max(0, Math.min(max, v));
+    const parts = [];
+    parts.push({ k: 'dauer', label: 'Dauer', max: 40, pts: lim((t.sleep_min / need) * 40, 40), info: `${hm(t.sleep_min)} von ${hm(need)} Bedarf` });
+    const sh = share(t);
+    if (sh != null) {
+      // Ziel: eigener üblicher Anteil Tief + REM (Median 30 Tage), die Uhr misst Tiefschlaf eher knapp; ohne Basis 35 %
+      const v = []; for (let i = 1; i <= 30; i++) { const x = share(m[addDays(day, -i)] || {}); if (x != null) v.push(x); }
+      const goal = v.length >= 4 ? Math.max(0.15, median(v) * 1.1) : 0.35;
+      parts.push({ k: 'struktur', label: 'Struktur', max: 25, pts: lim((sh / goal) * 25, 25), info: `Tief ${Math.round(((t.sleep_deep_min || 0) / t.sleep_min) * 100)} % · REM ${Math.round(((t.sleep_rem_min || 0) / t.sleep_min) * 100)} %` });
+    }
+    if (t.sleep_wakes != null) parts.push({ k: 'durch', label: 'Durchgängigkeit', max: 20, pts: lim(20 - 1.2 * Math.max(0, t.sleep_wakes - 2), 20), info: `Aufwachphasen: ${t.sleep_wakes}` });
+    if (t.sleep_awake_min != null) {
+      const eff = t.sleep_min / (t.sleep_min + t.sleep_awake_min);
+      parts.push({ k: 'eff', label: 'Effizienz', max: 15, pts: lim(((eff - 0.75) / 0.2) * 15, 15), info: `${Math.round(eff * 100)} % · wach ${Math.round(t.sleep_awake_min)} Min.` });
+    }
+    const max = parts.reduce((a, p) => a + p.max, 0); const pts = parts.reduce((a, p) => a + p.pts, 0);
+    parts.forEach((p) => { p.pts = Math.round(p.pts); });
+    // größtes Potenzial: meiste verlorene Punkte
+    const worst = parts.reduce((w, p) => (!w || p.max - p.pts > w.max - w.pts ? p : w), null);
+    if (worst && worst.max - worst.pts >= 3) worst.pot = true;
+    return { score: clamp((pts / max) * 100), parts };
+  }
   function compute(m, day, need = sleepNeed()) {
     const t = m[day] || {};
     const sleepMin = t.sleep_min > 0 ? t.sleep_min : null;
@@ -43,7 +71,8 @@ const LV = (() => {
     if (hrvS != null && rhrS != null) recovery = 0.5 * hrvS + 0.3 * rhrS + 0.2 * (sleep ?? 60);
     else if (hrvS != null) recovery = 0.75 * hrvS + 0.25 * (sleep ?? 60);
     const baseDays = Math.min(hb.n, rb.n || hb.n);
-    return { day, recovery, sleep, sleepMin, need, hrv: t.hrv_ms ?? null, rhr: t[rk] ?? null, rhrNight: rk === 'rhr_night_bpm', hrvAvg: hb.avg, rhrAvg: rb.avg, baseDays,
+    const ss = sleepScore(m, day, need);
+    return { day, recovery, sleep, sleepScore: ss.score, sleepParts: ss.parts, sleepMin, need, hrv: t.hrv_ms ?? null, rhr: t[rk] ?? null, rhrNight: rk === 'rhr_night_bpm', hrvAvg: hb.avg, rhrAvg: rb.avg, baseDays,
       deep: t.sleep_deep_min ?? null, rem: t.sleep_rem_min ?? null, core: t.sleep_core_min ?? null, awake: t.sleep_awake_min ?? null, has: Object.keys(t).length > 0 };
   }
   function text(l) {
@@ -57,6 +86,6 @@ const LV = (() => {
   function latestDay(m, today) {
     return Object.keys(m).filter((d) => d <= today).sort().pop() || null;
   }
-  const hm = (min) => (min == null ? '–' : `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')} h`);
+  function hm(min) { return min == null ? '–' : `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')} h`; }
   return { sleepNeed, setSleepNeed, byDay, addDays, compute, text, latestDay, hm };
 })();
