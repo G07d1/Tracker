@@ -1154,10 +1154,9 @@ function openAmount(parent, item) {
   // beim Tauschen einer Rezept-Zutat die bisherige Menge übernehmen
   const last = parent.mode === 'entry' ? S.lastGrams[String(item.name || '').toLowerCase()]
     : parent.replaceIdx != null ? numOr0(parent.recipeSheet.draft.ingredients[parent.replaceIdx]?.grams) : null;
-  // Rezept gerade neu zubereitet: gleich alles vorschlagen
-  if (parent.fullRecipe && item.recipeId) {
-    parent.fullRecipe = false;
-    openSheet({ type: 'amount', parent, item, grams: strNum(r1(item.rest)), fromLast: false });
+  // Rezept neu gekocht und seitdem noch nichts davon eingetragen: ganze Menge vorschlagen
+  if (item.recipeId && item.fresh && item.full > 0) {
+    openSheet({ type: 'amount', parent, item, grams: strNum(r1(item.full)), fromLast: false, fresh: true });
     return;
   }
   const grams = last > 0 ? strNum(last) : '';
@@ -1235,7 +1234,6 @@ async function entryEditSave(sh) {
 SHEETS.amount = (sh) => {
   const it = sh.item;
   const isRecipe = !!it.recipeId;
-  const rest = isRecipe ? Math.max(0, it.rest) : null;
   const missing = it.missing || [];
   const names = { kcal: 'Kalorien', protein: 'Eiweiß', carbs: 'Kohlenhydrate', fat: 'Fett', sugar: 'Zucker' };
   const src = it.brand || (it.source === 'bls' ? 'BLS' : '');
@@ -1247,9 +1245,10 @@ SHEETS.amount = (sh) => {
         ${src ? `<div class="sub">${esc(src)}</div>` : ''}
       </div>
       ${missing.length ? `<div class="warn">Bei diesem Produkt fehlt: ${missing.map((k) => names[k]).join(', ')}. <button class="link" data-a="edit-food">Werte ergänzen</button></div>` : ''}
-      <div class="field"><label>Menge${sh.fromLast ? ` <span style="font-weight:500">· ${sh.parent.replaceIdx != null ? 'wie bisher' : 'wie beim letzten Mal'}</span>` : ''}</label>
+      <div class="field"><label>Menge${sh.fromLast ? ` <span style="font-weight:500">· ${sh.parent.replaceIdx != null ? 'wie bisher' : 'wie beim letzten Mal'}</span>` : sh.fresh ? ' <span style="font-weight:500">· ganzes Rezept (frisch gekocht)</span>' : ''}</label>
         <div class="gram-row"><input class="input" id="grams" inputmode="decimal" value="${esc(sh.grams)}"><span>${it.isWater ? 'ml' : 'g'}</span></div>
       </div>
+      ${isRecipe && it.full > 0 ? `<button class="btn light" data-a="amount-all" style="margin:-4px 0 12px">Ganzes Rezept (${n0(it.full)} g)</button>` : ''}
       <div class="preview" id="preview">${amountPreview(sh)}</div>
       <div id="sugar-line" style="margin:-4px 0 14px">${amountSugar(sh)}</div>
       <button class="btn" id="amount-ok" data-a="amount-ok" ${numOr0(sh.grams) > 0 ? '' : 'disabled'}>${sh.parent.mode === 'entry' ? 'Hinzufügen' : sh.parent.replaceIdx != null ? 'Zutat tauschen' : 'Zur Zutatenliste'}</button>
@@ -1768,7 +1767,8 @@ document.addEventListener('click', async (ev) => {
       if (el.dataset.src === 'recipe') {
         const r = openRecipes()[i];
         const { per100, sugarClass } = recipeTotals(r);
-        item = { recipeId: r.id, name: r.name, brand: '', ...per100, sugarClass, rest: recipeRest(r) };
+        // full = Gewicht fertig (oder Summe der Zutaten); fresh = seit „Heute gekocht“ noch nichts eingetragen
+        item = { recipeId: r.id, name: r.name, brand: '', ...per100, sugarClass, full: Number(r.cookedWeight) || 0, fresh: !(Number(r.consumedG) > 0) };
       } else if (el.dataset.src === 'recent') {
         const r = S.recent[i];
         item = { id: r.foodId || null, name: r.name, brand: '', kcal: Number(r.kcal), protein: Number(r.protein), carbs: Number(r.carbs), fat: Number(r.fat), sugar: Number(r.sugar), fiber: Number(r.fiber) || 0, satFat: Number(r.satFat) || 0, salt: Number(r.salt) || 0, freeSugar: r.freeSugar, sugarClass: r.sugarClass, isWater: !!r.isWater, source: 'recent' };
@@ -1827,7 +1827,8 @@ document.addEventListener('click', async (ev) => {
       break;
     case 'recipe-save': recipeSave(sh); break;
     case 'amount-all':
-      sh.grams = strNum(r1(Math.max(0, sh.item.rest)));
+      sh.grams = strNum(r1(Math.max(0, sh.item.full)));
+      sh.fresh = false;
       sh.fromLast = false;
       renderSheet();
       break;
