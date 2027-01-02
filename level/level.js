@@ -185,11 +185,35 @@ function tabHeute(today, day, l) {
         <div class="spbar"><i style="width:${(p.pts / p.max) * 100}%"></i></div><div class="note">${esc(p.info)}</div></div>`).join('')}
     </div>` : ''}
     ${stTot ? `<div class="card"><div class="sec">Schlafphasen · ${LV.hm(l.sleepMin)}</div>
+      ${hypno(day)}
       <div class="stages">${st.map((x) => `<i style="width:${(x[1] / stTot) * 100}%;background:${x[2]}"></i>`).join('')}</div>
       <div class="legend">${st.map((x) => `<span style="--c:${x[2]}">${x[0]} ${LV.hm(x[1]).replace(' h', '')}</span>`).join('')}</div>
       <div class="kv" style="margin-top:8px"><span>Schlafbedarf</span><span class="step"><button data-need="-15">−</button><b>${LV.hm(need)}</b><button data-need="15">+</button></span></div>
     </div>` : ''}`;
 }
+// Zeitleiste der Schlafphasen (wie Apple): Zeilen Wach / REM / Kern / Tief, Breite = Uhrzeit
+const HY = { awake: [0, '#f59e0b'], rem: [1, '#818cf8'], core: [2, '#a5b4fc'], asleep: [2, '#a5b4fc'], deep: [3, '#4338ca'] };
+function hypno(day) {
+  if (!day) return '';
+  if (!S.segs || !(day in S.segs)) { loadSegs(day); return '<div class="hyp load"></div>'; }
+  const sg = (S.segs[day] || []).map((x) => ({ a: new Date(x[0]).getTime(), b: new Date(x[1]).getTime(), k: x[2] })).filter((x) => HY[x.k] && x.b > x.a);
+  if (!sg.length) return '';
+  const t0 = Math.min(...sg.map((x) => x.a)); const t1 = Math.max(...sg.map((x) => x.b)); const span = t1 - t0;
+  const hhmm = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  // volle Stunden als Hilfslinien
+  const ticks = []; const f = new Date(t0); f.setMinutes(0, 0, 0); for (let t = f.getTime() + 3600e3; t < t1; t += 3600e3) ticks.push(t);
+  return `<div class="hyp"><div class="hrows"><span>Wach</span><span>REM</span><span>Kern</span><span>Tief</span></div>
+    <div class="hplot">${ticks.map((t) => `<b style="left:${((t - t0) / span) * 100}%"></b>`).join('')}
+      ${sg.map((x) => `<i style="left:${((x.a - t0) / span) * 100}%;width:${Math.max(0.3, ((x.b - x.a) / span) * 100)}%;top:${HY[x.k][0] * 25}%;background:${HY[x.k][1]}"></i>`).join('')}</div></div>
+    <div class="hx"><span>${hhmm(t0)}</span><span>${hhmm(t1)}</span></div>`;
+}
+async function loadSegs(day) {
+  S.segs = S.segs || {};
+  if (S.segsLoading === day) return; S.segsLoading = day;
+  try { S.segs[day] = await api('level_sleep', { day }); } catch (e) { S.segs[day] = []; }
+  S.segsLoading = null; render();
+}
+
 function avgOf(key, today) {
   const v = []; for (let i = 13; i >= 0; i--) { const x = LV.compute(S.m, LV.addDays(today, -i))[key]; if (x != null) v.push(x); }
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
@@ -225,7 +249,7 @@ function setTab(t) { S.tab = t; render(); }
 async function load() {
   try {
     const [m, st, ll] = await Promise.all([api('level_load', { from: dayKey(-120), to: dayKey(0) }), api('stats', { from: dayKey(-15), to: dayKey(0) }).catch(() => []), api('level_last').catch(() => null)]);
-    S.last = ll ? ll.at : undefined;
+    S.last = ll ? ll.at : undefined; S.segs = {};
     S.m = LV.byDay(m); S.eat = {}; (st || []).forEach((r) => { S.eat[r.day] = Number(r.kcal) || 0; }); S.error = '';
   }
   catch (e) { S.error = e.message; S.m = S.m || {}; }

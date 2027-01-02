@@ -89,3 +89,10 @@
 .sph small { color: var(--muted); font-weight: 500; font-size: 13px; }
 .spbar { height: 8px; border-radius: 6px; background: var(--soft); overflow: hidden; margin: 5px 0 3px; }
 .spbar i { display: block; height: 100%; background: var(--sleep); border-radius: 6px; }
+.hyp { display: flex; gap: 8px; height: 96px; margin: 4px 0 2px; }
+.hyp.load { background: var(--soft); border-radius: 10px; }
+.hrows { display: flex; flex-direction: column; justify-content: space-around; font-size: 11px; color: var(--muted); font-weight: 600; width: 34px; }
+.hplot { position: relative; flex: 1; background: var(--soft); border-radius: 10px; overflow: hidden; }
+.hplot i { position: absolute; height: 25%; border-radius: 3px; }
+.hplot b { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+.hx { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin: 2px 0 8px 42px; }
